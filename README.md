@@ -76,11 +76,13 @@ The demo generator uses a fixed NumPy seed. Uploads are held in Streamlit sessio
 
 ## Public synthetic demo & Streamlit Community Cloud deployment
 
+**Permanent hosted demonstration:** [https://signal-audit.streamlit.app/](https://signal-audit.streamlit.app/)
+
 For hosted public demonstrations, use [streamlit_app.py](streamlit_app.py), which enforces `SIGNAL_PUBLIC_DEMO=1`, strips Gemini API keys from the process environment, disables private file uploads, and disables optional Gemini calls while preserving session-bound Blob exports.
 
 To deploy on **Streamlit Community Cloud**:
 
-1. Connect your GitHub repository (`main` branch).
+1. Connect the GitHub repository (`Theminacious/signal`, `main` branch) at [share.streamlit.io](https://share.streamlit.io/).
 2. Set **Main file path** to `streamlit_app.py` and select **Python 3.13** (packages install from `requirements.txt` and configuration loads from [.streamlit/config.toml](.streamlit/config.toml)).
 3. In **Advanced settings → Secrets**, add:
    ```toml

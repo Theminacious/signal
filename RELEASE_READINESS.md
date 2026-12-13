@@ -25,8 +25,8 @@
 
 ## 3. Deployment Separation & Safety
 
-- **Local private workspace (`http://127.0.0.1:8501`):** Bound exclusively to `127.0.0.1`. Supports CSV/XLSX upload, local deterministic analysis, optional Gemini planning/sample review (when user configures `GEMINI_API_KEY` locally and explicitly consents), and session-bound exports.
-- **Public synthetic demonstration (`https://impacts-hiring-favourites-couple.trycloudflare.com` → `127.0.0.1:8766`):** Started with `SIGNAL_PUBLIC_DEMO=1` and `GEMINI_API_KEY` / `GOOGLE_API_KEY` unset. File uploads and Gemini controls are disabled at UI and configuration level; only bundled fictional datasets (`Aster Mobile`, `Kite Devices`, `Orbit Handsets`) are accessible.
+- **Local private workspace (`http://127.0.0.1:8501`):** Bound exclusively to `127.0.0.1` via `--server.address 127.0.0.1`. Supports CSV/XLSX upload, local deterministic analysis, optional Gemini planning/sample review (when user configures `GEMINI_API_KEY` locally and explicitly consents), and session-bound exports.
+- **Permanent public synthetic demonstration (`https://signal-audit.streamlit.app/`):** Deployed from `https://github.com/Theminacious/signal` (`main`, entrypoint `streamlit_app.py`) on Streamlit Community Cloud with `SIGNAL_PUBLIC_DEMO=1`. File uploads and Gemini controls are disabled; only bundled fictional datasets (`Aster Mobile`, `Kite Devices`, `Orbit Handsets`) are accessible, and exports remain session-bound `blob:` transfers (`0` server `/media/` export routes).
 
 ## 4. Known Limitations & Readiness Assessment
 
