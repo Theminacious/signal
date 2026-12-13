@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 from pydantic import ValidationError
 
+from components.data_workspace import date_interpretation_controls
 from components.styles import page, section
 from core.planner import LABELS, TEMPLATES, gemini_request, propose
 from core.scope import DIMENSIONS, METRICS, InvestigationSpec, ScopeError, scope_catalog, source_frames
@@ -45,9 +46,12 @@ def _edit_scope(initial, catalog, key):
         "Group by", list(DIMENSIONS), default=initial.group_by, format_func=DIMENSIONS.get,
         max_selections=3, key=f"{key}-groups",
     )
-    statistic = right.selectbox("Group statistic", ["total", "median", "mean"],
-                                index=["total", "median", "mean"].index(initial.statistic),
-                                format_func=str.capitalize, key=f"{key}-statistic")
+    statistic = right.selectbox(
+        "Aggregation per group", ["total", "median", "mean"],
+        index=["total", "median", "mean"].index(initial.statistic),
+        format_func=str.capitalize, key=f"{key}-statistic",
+        help="Total sums measured values across posts. Median and mean summarize per-post values. Total is the default when unspecified.",
+    )
     left, right = st.columns(2)
     order = left.selectbox("Ranking direction", ["descending", "ascending"],
                            index=int(initial.direction == "ascending"), format_func=str.capitalize,
@@ -215,10 +219,12 @@ def investigation_page(state, invalidate, go, ai_context, *, public_demo=False):
         st.error(spec_error)
         return
 
-    pending = [item.name for item in datasets if source_eligible(item, spec) and item.dates_need_confirmation]
+    pending = [item for item in datasets if source_eligible(item, spec) and item.dates_need_confirmation]
     if pending:
-        st.warning("Confirm ambiguous dates in Manage Data before using " + ", ".join(pending) + ".")
-        st.button("Review source dates", on_click=go, args=("Data Workspace",))
+        st.warning("Confirm ambiguous dates before running. SIGNAL will not guess their order.")
+        for item in pending:
+            with st.expander(f"Resolve dates · {item.name}", expanded=True):
+                date_interpretation_controls(item, state, invalidate, prefix="ask-")
     for issue in issues:
         st.warning(issue)
     accept_edits = st.checkbox(

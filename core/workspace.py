@@ -90,7 +90,7 @@ def run_audit(
         raise ScopeError("Use grouped results to rank groups or remove grouping to rank individual posts.")
     pending = [data.name for data in datasets if source_eligible(data, spec) and data.dates_need_confirmation]
     if pending:
-        raise ScopeError("Confirm the date interpretation in Data Workspace before auditing " + ", ".join(pending) + ".")
+        raise ScopeError("Confirm the date interpretation before auditing " + ", ".join(pending) + ".")
     options = Options(spec.comparison_days or days, spec.calendar_months, platform_compatible, scope=spec)
     work = WorkspaceAudit(
         Investigation(objective, planner or "Reviewed plan"), [], options, spec=spec, scope_issues=issues,

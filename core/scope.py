@@ -135,6 +135,12 @@ class InvestigationSpec(BaseModel):
             lines.append(("Comparison", comparison))
         if self.group_by:
             lines.append(("Grouping", ", ".join(DIMENSIONS[field] for field in self.group_by)))
+        if "breakdown" in self.operations:
+            metric_text = ", ".join(METRICS[field] for field in self.metrics) or "the selected metric"
+            aggregation = f"{self.statistic.capitalize()} {metric_text} per group"
+            if self.statistic == "total":
+                aggregation += " (default when no aggregation is specified)"
+            lines.append(("Aggregation", aggregation))
         if {"rank", "breakdown"} & set(self.operations):
             subject = "groups" if "breakdown" in self.operations else "posts"
             lines.append(("Order and limit", f"{self.direction.capitalize()} · up to {self.limit} {subject} per metric and source"))

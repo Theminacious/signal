@@ -8,6 +8,7 @@ import pandas as pd
 from core.content import categorized
 from core.metrics import adequate, change, compare_groups, metric_values, period_windows
 from core.models import Dataset, Evidence, Finding, Investigation, Recommendation, Step
+from core.schema import text_value
 from core.scope import DIMENSIONS, METRICS, SCOPED_OPERATIONS, InvestigationSpec
 
 RULES = {
@@ -655,9 +656,54 @@ def ranked_posts(dataset, frame, options):
     ordered = values.sort_values(ascending=ascending, kind="stable").head(scope.limit)
     name = METRICS[metric]
     table = pd.DataFrame({"Source row": ordered.index, name: ordered.to_numpy()})
-    for field, label in (("post_id", "Post ID"), ("date", "Date (UTC)"), *DIMENSIONS.items()):
+    for field, label in (("post_id", "Post ID"), *DIMENSIONS.items()):
         if field in frame:
             table[label] = frame.loc[ordered.index, field].to_numpy()
+    if "date" in frame:
+        date_column = dataset.mapping.get("date")
+        raw_dates = (
+            dataset.source.raw[date_column].reindex(ordered.index).map(text_value)
+            if date_column in dataset.source.raw else pd.Series(index=ordered.index, dtype=object)
+        )
+        ambiguous_rows = set(dataset.ambiguous_rows)
+        date_labels = []
+        for row, value in frame.loc[ordered.index, "date"].items():
+            raw_value = raw_dates.get(row)
+            if pd.notna(value):
+                has_time = bool(frame.at[row, "has_time"]) if "has_time" in frame else False
+                label = value.strftime("%Y-%m-%d %H:%M UTC" if has_time else "%Y-%m-%d")
+            elif raw_value is None or pd.isna(raw_value):
+                label = "Not provided"
+            elif row in ambiguous_rows and dataset.date_mode in ("auto", "iso", "excel"):
+                label = f"Excluded ambiguous · {raw_value}"
+            else:
+                label = f"Unparsed · {raw_value}"
+            date_labels.append(label)
+        date_by_row = dict(zip(ordered.index, date_labels))
+        table["Date (UTC)"] = date_labels
+    labels = []
+    for row in ordered.index:
+        record = frame.loc[row]
+        post_id = record.get("post_id")
+        caption = record.get("caption")
+        if pd.notna(post_id) and str(post_id).strip():
+            label = f"Post {str(post_id).strip()}"
+        elif pd.notna(caption) and str(caption).strip():
+            text = " ".join(str(caption).split())
+            label = text[:60].rstrip() + ("…" if len(text) > 60 else "")
+        elif "Date (UTC)" in table:
+            date_label = date_by_row[row]
+            label = f"Post · {date_label}" if date_label != "Not provided" and not date_label.startswith(
+                ("Unparsed ·", "Excluded ambiguous ·")
+            ) else f"Post at source row {row}"
+        else:
+            label = f"Post at source row {row}"
+        labels.append(label)
+    duplicates = pd.Series(labels).duplicated(keep=False).tolist()
+    table["Post"] = [
+        f"{label} · source row {row}" if duplicate else label
+        for label, row, duplicate in zip(labels, ordered.index, duplicates)
+    ]
     leader = table.iloc[0]
     reference = str(leader["Post ID"]) if "Post ID" in table and pd.notna(leader["Post ID"]) else f"row {leader['Source row']}"
     adjective = "Lowest" if ascending else "Highest"
@@ -674,7 +720,7 @@ def ranked_posts(dataset, frame, options):
                   f"Identify a repeatable change in {name.lower()} among the selected posts.",
                   f"Retest a specific creative or distribution choice from {reference} on matched placements.",
                   f"{name} per matched post"),
-        chart=("Source row", name),
+        chart=("Post", name),
     )
 
 

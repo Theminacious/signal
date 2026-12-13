@@ -76,13 +76,22 @@ FILTER_TERMS = {
     "brand": r"brand|account",
     "category": r"content category|category|topic",
 }
+ENTITY_SUBJECTS = {
+    "platform": r"platforms?|channels?",
+    "format": r"(?:content\s+)?formats?|post types?|media types?",
+    "campaign": r"campaigns?",
+    "brand": r"brands?|accounts?",
+    "category": r"(?:content\s+)?categor(?:y|ies)|topics?|pillars?",
+}
 METRIC_PATTERNS = {
     "interactions": r"engagements?|interactions?", "reach": r"reach|accounts reached",
     "impressions": r"impressions?", "views": r"views?|video plays", "likes": r"likes?|reactions?",
     "comments": r"comments?|replies", "shares": r"shares?|reposts", "saves": r"saves?|bookmarks",
     "followers": r"followers?|follower count",
 }
-RANKING = re.compile(r"\b(?:rank(?:ed|ing)?|top|bottom|highest|lowest|most|least|best performing|worst performing)\b")
+RANKING = re.compile(
+    r"\b(?:rank(?:ed|ing)?|top|bottom|highest|lowest|most|least|best performing|worst performing|performed best)\b"
+)
 ASCENDING = re.compile(r"\b(?:bottom|lowest|least|ascending|worst)\b|\blowest[- ]to[- ]highest\b")
 DESCENDING = re.compile(r"\bdescending\b|\b(?:highest|most|high)[- ]to[- ](?:lowest|least|low)\b")
 ISO_DATE = r"\d{4}-\d{2}-\d{2}"
@@ -225,9 +234,11 @@ def _local_proposal(objective, catalog=None):
     group = []
     for field, pattern in FILTER_TERMS.items():
         aliases = pattern + (r"|post type|media type" if field == "format" else "")
-        if re.search(rf"\b(?:by|per|across|group by|rank)\s+(?:each\s+)?(?:{aliases})s?\b", text) or re.search(
-            rf"\b(?:top|bottom)\s+(?:(?:{NUMBER_PATTERN})\s+)?(?:{aliases})s?\b", text,
-        ):
+        subject = re.search(rf"\bwhich\s+(?:the\s+)?(?:{ENTITY_SUBJECTS[field]})\b", text)
+        explicit_grouping = re.search(
+            rf"\b(?:by|per|across|group by|rank)\s+(?:each\s+)?(?:{aliases})s?\b", text,
+        ) or re.search(rf"\b(?:top|bottom)\s+(?:(?:{NUMBER_PATTERN})\s+)?(?:{aliases})s?\b", text)
+        if subject or explicit_grouping:
             group.append(field)
     if "group by" in text and not group:
         issues.append("That grouping dimension is unsupported. Group by platform, format, campaign, brand, or content category.")

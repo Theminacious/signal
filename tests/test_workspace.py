@@ -33,7 +33,8 @@ def test_gemini_response_validation_and_fallback():
     assert source == "Gemini plan"
     for body in ('{"operations":["shell"]}', '{"operations":["category"],"reason":"extra"}', 'bad json'):
         plan, source = build_plan("Which campaigns work?", lambda *_: body)
-        assert plan.operations == ["campaign"]
+        assert plan.operations == ["breakdown"]
+        assert plan.group_by == ["campaign"]
         assert "Gemini response unavailable or invalid" in source
 
     def timeout(*_):

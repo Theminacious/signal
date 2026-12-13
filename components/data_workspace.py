@@ -42,7 +42,7 @@ def quality(data):
         stat("Mapped fields", len(data.mapping), data.kind)
     st.caption(f"Date coverage · {coverage(data)} (UTC)")
     if data.dates_need_confirmation:
-        st.warning("This source needs date confirmation. Open Column mapping and review Date interpretation before auditing it.")
+        st.warning("This source needs date confirmation. Review Date interpretation here or directly in Ask SIGNAL before auditing it.")
     if data.issues:
         section("Quality checks")
         for issue in data.issues:
@@ -75,6 +75,43 @@ def quality(data):
                      column_config={"Calculated rate": st.column_config.NumberColumn(format="percent")})
         st.caption("Rate = sum of engagement ÷ sum of the named denominator on the same rows with positive denominators. "
                    "Follower counts are per-post snapshots.")
+
+
+def date_interpretation_controls(data, state, invalidate, *, prefix=""):
+    column = data.mapping.get("date")
+    if not column:
+        return
+    section("Date interpretation")
+    version = state.mapping_versions.get(data.id, 0)
+    mode = st.selectbox(
+        "Date format", list(DATE_MODES), index=list(DATE_MODES).index(data.date_mode),
+        format_func=DATE_MODES.get, key=f"{prefix}date-mode-{data.id}-{version}",
+    )
+    originals = data.source.raw[column]
+    values = originals.map(text_value).astype("string")
+    parsed = parse_dates(originals, values, mode, epoch=data.source.excel_epoch)
+    preview = pd.DataFrame({
+        "Original value": originals.astype("string"), "Parsed value (UTC)": parsed.values.astype("string"),
+        "Ambiguous numeric date": parsed.ambiguous,
+    })
+    preview = pd.concat([preview[parsed.ambiguous].head(8), preview[~parsed.ambiguous].head(8)])
+    st.caption(f"{column} · ambiguous rows appear first in this preview. Blank parsed values are excluded.")
+    st.dataframe(preview.reset_index(), width="stretch", hide_index=True)
+    count = int(parsed.ambiguous.sum())
+    confirmed = False
+    if count:
+        st.warning(f"{count:,} numeric date values can be read in both orders.")
+        message = ("I confirm this date order for the ambiguous rows" if mode in ("day_first", "month_first")
+                   else "I confirm exclusion of ambiguous rows from date-based calculations")
+        confirmed = st.checkbox(message, key=f"{prefix}confirm-dates-{data.id}-{version}-{mode}")
+    if st.button("Save date interpretation", disabled=bool(count and not confirmed),
+                 key=f"{prefix}save-dates-{data.id}"):
+        updated = prepare(data.source, data.mapping, data.kind, date_mode=mode, confirm_dates=confirmed)
+        state.datasets = [updated if item.id == data.id else item for item in state.datasets]
+        state.mapping_versions[data.id] = version + 1
+        invalidate()
+        state.data_flash = ("Date interpretation saved.", [])
+        st.rerun()
 
 
 def data_page(state, invalidate, go, *, public_demo=False):
@@ -174,36 +211,7 @@ def data_page(state, invalidate, go, *, public_demo=False):
                     invalidate()
                     state.data_flash = ("Column mapping saved.", [])
                     st.rerun()
-        if column := data.mapping.get("date"):
-            section("Date interpretation")
-            mode = st.selectbox(
-                "Date format", list(DATE_MODES), index=list(DATE_MODES).index(data.date_mode),
-                format_func=DATE_MODES.get, key=f"date-mode-{data.id}-{version}",
-            )
-            originals = data.source.raw[column]
-            values = originals.map(text_value).astype("string")
-            parsed = parse_dates(originals, values, mode, epoch=data.source.excel_epoch)
-            preview = pd.DataFrame({
-                "Original value": originals.astype("string"), "Parsed value (UTC)": parsed.values.astype("string"),
-                "Ambiguous numeric date": parsed.ambiguous,
-            })
-            preview = pd.concat([preview[parsed.ambiguous].head(8), preview[~parsed.ambiguous].head(8)])
-            st.caption(f"{column} · ambiguous rows appear first in this preview. Blank parsed values are excluded.")
-            st.dataframe(preview.reset_index(), width="stretch", hide_index=True)
-            count = int(parsed.ambiguous.sum())
-            confirmed = False
-            if count:
-                st.warning(f"{count:,} numeric date values can be read in both orders.")
-                message = ("I confirm this date order for the ambiguous rows" if mode in ("day_first", "month_first")
-                           else "I confirm exclusion of ambiguous rows from date-based calculations")
-                confirmed = st.checkbox(message, key=f"confirm-dates-{data.id}-{version}-{mode}")
-            if st.button("Save date interpretation", disabled=bool(count and not confirmed), key=f"save-dates-{data.id}"):
-                updated = prepare(data.source, data.mapping, data.kind, date_mode=mode, confirm_dates=confirmed)
-                state.datasets = [updated if item.id == data.id else item for item in state.datasets]
-                state.mapping_versions[data.id] = version + 1
-                invalidate()
-                state.data_flash = ("Date interpretation saved.", [])
-                st.rerun()
+        date_interpretation_controls(data, state, invalidate)
     with preview_tab:
         view = st.radio("Preview type", ["Original records", "Normalized fields"], horizontal=True)
         frame = data.source.raw if view == "Original records" else data.frame

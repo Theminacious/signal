@@ -20,6 +20,42 @@ from core.workspace import run_audit
 from reports.generator import build_report, to_markdown
 
 WINTER_REELS = "Which Instagram Reels in the Winter Drop campaign had the highest reach in the last 7 days?"
+ENTITY_QUESTIONS = [
+    ("Which campaign had the highest impressions?", "breakdown", ["campaign"], ["impressions"], "total", {},
+     "Nova Launch", 519_881),
+    ("Which campaign had the highest median impressions?", "breakdown", ["campaign"], ["impressions"], "median", {},
+     "Nova Launch", 259_940.5),
+    ("Which platform had the highest engagement?", "breakdown", ["platform"], ["interactions"], "total", {},
+     "Instagram", 120),
+    ("Which content format performed best by reach?", "breakdown", ["format"], ["reach"], "total", {},
+     "Video", 800),
+    ("Which post had the highest impressions?", "rank", [], ["impressions"], "total", {},
+     "Nova strongest", 300_000),
+    ("Which Instagram Reels in Nova Launch had the highest reach?", "rank", [], ["reach"], "total",
+     {"platform": ["Instagram"], "format": ["Reel"], "campaign": ["Nova Launch"]},
+     "Nova second", 200),
+]
+
+
+def _entity_question_rows():
+    return [
+        {"post_id": "Nova strongest", "campaign": "Nova Launch", "platform": "Instagram", "format": "Reel",
+         "impressions": 300_000, "reach": 150, "likes": 20},
+        {"post_id": "Nova second", "campaign": "Nova Launch", "platform": "Instagram", "format": "Reel",
+         "impressions": 219_881, "reach": 200, "likes": 30},
+        {"post_id": "Play first", "campaign": "Play Beyond", "platform": "Facebook", "format": "Carousel",
+         "impressions": 200_000, "reach": 600, "likes": 40},
+        {"post_id": "Play second", "campaign": "Play Beyond", "platform": "TikTok", "format": "Video",
+         "impressions": 261_914, "reach": 300, "likes": 50},
+        {"post_id": "Always first", "campaign": "Always On", "platform": "Instagram", "format": "Image",
+         "impressions": 100_000, "reach": 400, "likes": 10},
+        {"post_id": "Always second", "campaign": "Always On", "platform": "Facebook", "format": "Reel",
+         "impressions": 108_923, "reach": 100, "likes": 20},
+        {"post_id": "Summer first", "campaign": "Summer Offers", "platform": "Instagram", "format": "Video",
+         "impressions": 80_000, "reach": 500, "likes": 60},
+        {"post_id": "Summer second", "campaign": "Summer Offers", "platform": "Facebook", "format": "Image",
+         "impressions": 78_921, "reach": 100, "likes": 40},
+    ]
 
 
 def test_exact_winter_reels_regression_applies_reach_and_all_filters(make_dataset):
@@ -48,7 +84,7 @@ def test_exact_winter_reels_regression_applies_reach_and_all_filters(make_datase
     assert finding.evidence.table["Post ID"].tolist() == ["Highest reach", "Higher likes"]
     assert finding.evidence.table["Reach"].tolist() == [420, 100]
     assert evidence_records(work.datasets[0], finding)["_source_row"].tolist() == [3, 4]
-    assert finding.evidence.chart == ("Source row", "Reach")
+    assert finding.evidence.chart == ("Post", "Reach")
     markdown = to_markdown(build_report(work))
     assert "Selected metrics · Reach" in markdown
     assert "Evergreen" not in markdown and "Different platform" not in markdown
@@ -67,6 +103,87 @@ def test_compare_named_campaigns_by_metric_groups_automatically(make_dataset):
     assert work.spec.filters == {"campaign": ["Evergreen", "Winter Drop"]}
     assert work.matching_records == 2
     assert work.investigation.findings[0].evidence.table["Group"].tolist() == ["Winter Drop", "Evergreen"]
+
+
+@pytest.mark.parametrize(
+    "objective,operation,group_by,metrics,statistic,filters,first_group,first_value",
+    ENTITY_QUESTIONS,
+)
+def test_entity_questions_resolve_grouping_filters_aggregation_and_evidence(
+    make_dataset, objective, operation, group_by, metrics, statistic, filters, first_group, first_value,
+):
+    data = make_dataset(_entity_question_rows())
+    work = run_audit([data], objective)
+
+    assert work.spec.operations == [operation]
+    assert work.spec.group_by == group_by
+    assert work.spec.metrics == metrics
+    assert work.spec.statistic == statistic
+    assert work.spec.filters == filters
+    assert len(work.investigation.findings) == 1
+    finding = work.investigation.findings[0]
+    table = finding.evidence.table
+
+    assert table.iloc[0]["Group" if operation == "breakdown" else "Post ID"] == first_group
+    result_column = statistic.capitalize() if operation == "breakdown" else "Reach" if metrics == ["reach"] else "Impressions"
+    assert table.iloc[0][result_column] == pytest.approx(first_value)
+    if operation == "breakdown":
+        scope = dict(work.active_scope)
+        assert scope["Grouping"] == ", ".join({"campaign": "Campaign", "platform": "Platform", "format": "Content format"}[key]
+                                               for key in group_by)
+        assert scope["Aggregation"].startswith(f"{statistic.capitalize()} ")
+        if statistic == "total":
+            assert "default when no aggregation is specified" in scope["Aggregation"]
+    else:
+        assert finding.evidence.chart == ("Post", METRIC_LABELS[metrics[0]])
+        assert "Source row" in table
+        rows = evidence_records(work.datasets[0], finding)["_source_row"].tolist()
+        assert set(rows) == set(table["Source row"])
+    report = to_markdown(build_report(work))
+    assert "Selected metrics · " in report
+    if filters:
+        assert "Platform = Instagram" in report and "Campaign = Nova Launch" in report
+        assert "Play Beyond" not in report and "Summer Offers" not in report
+
+
+METRIC_LABELS = {"reach": "Reach", "impressions": "Impressions"}
+
+
+def test_campaign_total_impressions_match_expected_grouped_results(make_dataset):
+    data = make_dataset(_entity_question_rows())
+    work = run_audit([data], "Which campaign had the highest impressions?")
+    table = work.investigation.findings[0].evidence.table
+    totals = {
+        "Nova Launch": 519_881,
+        "Play Beyond": 461_914,
+        "Always On": 208_923,
+        "Summer Offers": 158_921,
+    }
+    assert dict(zip(table["Group"], table["Total"])) == totals
+    report = to_markdown(build_report(work))
+    for campaign, total in totals.items():
+        assert campaign in report and f"{total:,}" in report
+
+
+def test_confirmed_dates_are_shown_and_unparsed_source_values_are_explicit(make_dataset):
+    initial = make_dataset([
+        {"post_id": "Ambiguous date", "date": "02/11/2026", "impressions": 100},
+        {"post_id": "Unambiguous date", "date": "13/11/2026", "impressions": 80},
+        {"post_id": "Invalid date", "date": "31/02/2026", "impressions": 500},
+        {"post_id": "No date", "date": None, "impressions": 60},
+    ])
+    confirmed = prepare(initial.source, date_mode="day_first", confirm_dates=True)
+    assert confirmed.frame.loc[2, "date"] == pd.Timestamp("2026-11-02", tz="UTC")
+    assert confirmed.frame.loc[3, "date"] == pd.Timestamp("2026-11-13", tz="UTC")
+
+    work = run_audit([confirmed], "Which post had the highest impressions?")
+    table = work.investigation.findings[0].evidence.table
+    assert table["Post ID"].tolist() == ["Invalid date", "Ambiguous date", "Unambiguous date", "No date"]
+    assert table["Date (UTC)"].tolist() == [
+        "Unparsed · 31/02/2026", "2026-11-02", "2026-11-13", "Not provided",
+    ]
+    assert table["Date (UTC)"].notna().all()
+    assert set(evidence_records(work.datasets[0], work.investigation.findings[0])["_source_row"]) == {2, 3, 4, 5}
 
 
 def test_date_interpretation_propagates_to_periods_findings_and_reports(make_dataset):
@@ -268,6 +385,30 @@ def test_public_demo_mode_hides_uploads_and_provider(monkeypatch):
     assert not any(option.label == "Use Gemini for this investigation" for option in app.checkbox)
     app.radio(key="page").set_value("Data Workspace").run()
     assert not app.get("file_uploader")
+
+
+def test_ambiguous_dates_can_be_confirmed_directly_from_ask_signal(make_dataset):
+    from streamlit.testing.v1 import AppTest
+
+    data = make_dataset([
+        {"post_id": "a", "date": "02/11/2026", "likes": 1},
+        {"post_id": "b", "date": "13/11/2026", "likes": 2},
+    ])
+    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py", default_timeout=15).run()
+    app.session_state["datasets"] = [data]
+    app.session_state["origin"] = "upload"
+    app.radio(key="page").set_value("New Investigation").run()
+    assert not app.exception
+    assert any("SIGNAL will not guess their order" in item.value for item in app.warning)
+
+    app.selectbox(key=f"ask-date-mode-{data.id}-0").set_value("day_first").run()
+    app.checkbox(key=f"ask-confirm-dates-{data.id}-0-day_first").check().run()
+    app.button(key=f"ask-save-dates-{data.id}").click().run()
+
+    updated = app.session_state["datasets"][0]
+    assert not app.exception
+    assert not updated.dates_need_confirmation
+    assert updated.frame.loc[2, "date"] == pd.Timestamp("2026-11-02", tz="UTC")
 
 
 def test_hosted_entrypoint_forces_public_demo_and_strips_keys(monkeypatch):
