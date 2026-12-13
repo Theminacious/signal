@@ -1,0 +1,26 @@
+[global]
+# Keep sensitive payloads out of cross-run ForwardMsg caching. Bytes travel on the active session.
+minCachedMessageSize = 250000000.0
+
+[server]
+maxUploadSize = 12
+headless = true
+enableXsrfProtection = true
+enableCORS = true
+enableAgentApi = false
+disconnectedSessionTTL = 0
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#24594A"
+backgroundColor = "#F7F8F5"
+secondaryBackgroundColor = "#EEF1EB"
+textColor = "#172620"
+font = "sans-serif"

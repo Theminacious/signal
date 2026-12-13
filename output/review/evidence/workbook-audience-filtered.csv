@@ -1,0 +1,4 @@
+﻿Source row,Theme,Comment,Intent,Sentiment
+2,Software updates,When is the Android update? Email [email],Question,Unclear
+3,Software updates,Battery drain after the firmware update; my ticket is #NW-123.,Complaint cue,Negative cue
+6,Software updates,"Great, another update that broke everything.",Positive feedback cue,Positive cue

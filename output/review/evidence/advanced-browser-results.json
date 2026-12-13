@@ -1,0 +1,74 @@
+{
+  "public_export_access_control": {
+    "status": "pass",
+    "observed": {
+      "fresh_browser_workspace_empty": true,
+      "edited_marker_in_export": true,
+      "known_export_url_HTTP_in_unrelated_browser": 200,
+      "same_bytes_and_marker": true,
+      "content_type": "text/markdown; charset=utf-8",
+      "cache_control": null,
+      "immediately_after_origin_context_closed_HTTP": 200,
+      "immediately_after_origin_close_same_bytes": true,
+      "payload_sha256": "b9208450c47ed9c9d43937487fee74b5279571d24c98d0b009778a0526d472cc",
+      "export_url_recorded": false
+    }
+  },
+  "gemini_ui_mock_and_fallback": {
+    "status": "pass",
+    "observed": {
+      "mock_calls": [
+        {
+          "type": "Plan",
+          "payload_keys": [
+            "objective",
+            "operations"
+          ]
+        },
+        {
+          "type": "Priorities",
+          "payload_keys": [
+            "findings",
+            "hypothesis_codes"
+          ]
+        },
+        {
+          "type": "Plan",
+          "payload_keys": [
+            "objective",
+            "operations"
+          ]
+        },
+        {
+          "type": "Priorities",
+          "payload_keys": [
+            "findings",
+            "hypothesis_codes"
+          ]
+        },
+        {
+          "type": "Categories",
+          "payload_keys": [
+            "labels",
+            "sample"
+          ],
+          "sample_rows": 1,
+          "has_redacted_item": false
+        },
+        {
+          "type": "Topics",
+          "payload_keys": [
+            "labels",
+            "sample"
+          ],
+          "sample_rows": 3,
+          "has_redacted_item": false
+        }
+      ],
+      "local_only_request_hosts": [
+        "127.0.0.1:8767"
+      ],
+      "live_api_called": false
+    }
+  }
+}

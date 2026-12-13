@@ -1,0 +1,379 @@
+{
+  "chrome": "158.0.8127.109",
+  "test_urls": [
+    "http://127.0.0.1:8766",
+    "https://impacts-hiring-favourites-couple.trycloudflare.com"
+  ],
+  "checks": [
+    {
+      "test": "Local Chrome launch and demo",
+      "status": "pass",
+      "evidence": {
+        "HTTP": 200,
+        "seconds_to_ui": 0.51,
+        "findings": 17
+      },
+      "seconds": 3.97
+    },
+    {
+      "test": "Investigation controls",
+      "status": "pass",
+      "evidence": "Templates, objective, source selection, window slider, and compatibility controls visible.",
+      "seconds": 2.5
+    },
+    {
+      "test": "Evidence, exports, formula recovery, and experiment",
+      "status": "pass",
+      "evidence": {
+        "raw_records": 159,
+        "groups": {
+          "2025-05-01 to 2025-05-30": 35,
+          "2025-05-31 to 2025-06-29": 124
+        },
+        "totals_recalculated_from_raw_CSV": {
+          "2025-05-01 to 2025-05-30": 13584,
+          "2025-05-31 to 2025-06-29": 30862
+        }
+      },
+      "seconds": 9.14
+    },
+    {
+      "test": "Content DNA portfolio and examples",
+      "status": "pass",
+      "evidence": "Portfolio chart, category counts, example tabs, and category correction controls are present.",
+      "seconds": 2.49
+    },
+    {
+      "test": "Competitor compatibility and same-platform views",
+      "status": "pass",
+      "evidence": "Compatibility can be changed; account and mix tables render for Instagram.",
+      "seconds": 2.88
+    },
+    {
+      "test": "Audience theme, intent filtering, and CSV export",
+      "status": "pass",
+      "evidence": {
+        "filtered_rows": 54
+      },
+      "seconds": 2.4
+    },
+    {
+      "test": "Report builder, edited Markdown and PDF, and findings CSV",
+      "status": "pass",
+      "evidence": "Title and Unicode edit included in Markdown, PDF downloaded and findings CSV contains 17 rows.",
+      "seconds": 1.93
+    },
+    {
+      "test": "Import workspace and settings screens",
+      "status": "pass",
+      "evidence": "Data quality, mapping, raw and normalized previews, and settings were inspected.",
+      "seconds": 5.68
+    },
+    {
+      "test": "Content category correction and report invalidation",
+      "status": "pass",
+      "evidence": "Manual category saved. Categorization invalidated the previous completed audit and report.",
+      "seconds": 0.75
+    },
+    {
+      "test": "Unfamiliar semicolon CSV, multi-sheet Excel, and malformed upload",
+      "status": "pass",
+      "evidence": "Six sources imported from four valid files including three XLSX worksheets; malformed XLSX rejected.",
+      "seconds": 3.57
+    },
+    {
+      "test": "Independent CSV oracle and source row evidence",
+      "status": "pass",
+      "evidence": {
+        "raw_ids": 21,
+        "totals": [
+          700,
+          1050
+        ],
+        "median": [
+          100,
+          75.0
+        ],
+        "spreadsheet_literal_was_neutralized": true
+      },
+      "seconds": 2.6
+    },
+    {
+      "test": "Missing, inconsistent, formula-only, and unrecognized input handling",
+      "status": "pass",
+      "evidence": "Duplicate/conflicting IDs, invalid date, invalid metric, sparse inputs and unsupported schema were visible.",
+      "seconds": 3.01
+    },
+    {
+      "test": "Independent XLSX competitor worksheet mapping and peer comparison",
+      "status": "pass",
+      "evidence": "Workbook worksheet reclassified as competitor, shared-Instagram comparison available.",
+      "seconds": 3.65
+    },
+    {
+      "test": "Audience workbook, redaction, and known classification false positives",
+      "status": "pass",
+      "evidence": {
+        "software_updates": 3,
+        "sarcasm_marked_positive_cue": true,
+        "refunds_landed_in_other": true
+      },
+      "seconds": 2.41
+    },
+    {
+      "test": "Unsupported and mixed natural-language objectives",
+      "status": "pass",
+      "evidence": "Unsupported forecasting is disclosed. Mixed objective trace was captured.",
+      "seconds": 3.24
+    },
+    {
+      "test": "Two-browser-context and same-profile two-tab isolation",
+      "status": "pass",
+      "evidence": "A separate browser context and a same-context second tab started empty while the original retained all 6 sources.",
+      "seconds": 1.77
+    },
+    {
+      "test": "Remove source and preserve other imported datasets",
+      "status": "pass",
+      "evidence": "Removing one source changes the source count and clears current audit state.",
+      "seconds": 0.73
+    },
+    {
+      "test": "Mobile onboarding, findings, and evidence",
+      "status": "pass",
+      "evidence": {
+        "mobile_viewport": {
+          "doc": 390,
+          "viewport": 390
+        },
+        "wide_data_grid_is_its_own_scroll_surface": true
+      },
+      "seconds": 5.04
+    },
+    {
+      "test": "Public Cloudflare HTTPS, websocket, demo, and download",
+      "status": "pass",
+      "evidence": {
+        "https_status": 200,
+        "health": 200,
+        "seconds_to_ui": 2.58,
+        "websocket_established": true,
+        "demo_records_downloaded": 159,
+        "export_url_reuse_from_fresh_context": {
+          "http": 200,
+          "same_export_bytes": true
+        }
+      },
+      "seconds": 7.57
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "01-landing.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "02-audit-overview.png",
+      "width": 1440,
+      "height": 1402,
+      "main_scroll_height": 1384
+    },
+    {
+      "file": "03-new-investigation.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "04-findings.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "05-evidence-explorer.png",
+      "width": 1440,
+      "height": 2002,
+      "main_scroll_height": 1984
+    },
+    {
+      "file": "06-finding-experiment.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "07-investigation-steps.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "08-content-dna.png",
+      "width": 1440,
+      "height": 2176,
+      "main_scroll_height": 2158
+    },
+    {
+      "file": "09-competitor-intelligence.png",
+      "width": 1440,
+      "height": 1636,
+      "main_scroll_height": 1618
+    },
+    {
+      "file": "10-audience-intelligence.png",
+      "width": 1440,
+      "height": 1306,
+      "main_scroll_height": 1288
+    },
+    {
+      "file": "11-report-builder.png",
+      "width": 1440,
+      "height": 1685,
+      "main_scroll_height": 1667
+    },
+    {
+      "file": "12-data-quality.png",
+      "width": 1440,
+      "height": 1869,
+      "main_scroll_height": 1851
+    },
+    {
+      "file": "13-column-mapping.png",
+      "width": 1440,
+      "height": 1700,
+      "main_scroll_height": 1682
+    },
+    {
+      "file": "14-source-preview.png",
+      "width": 1440,
+      "height": 1440,
+      "main_scroll_height": 1422
+    },
+    {
+      "file": "15-settings.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "16-unfamiliar-audit.png",
+      "width": 1440,
+      "height": 1518,
+      "main_scroll_height": 1500
+    },
+    {
+      "file": "17-data-quality-edge-cases.png",
+      "width": 1440,
+      "height": 2074,
+      "main_scroll_height": 2056
+    },
+    {
+      "file": "18-new-competitor-workbook.png",
+      "width": 1440,
+      "height": 1518,
+      "main_scroll_height": 1500
+    },
+    {
+      "file": "19-new-audience-workbook.png",
+      "width": 1440,
+      "height": 1518,
+      "main_scroll_height": 1500
+    },
+    {
+      "file": "20-unsupported-objective.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "21-mixed-objective.png",
+      "width": 1440,
+      "height": 1268,
+      "main_scroll_height": 1250
+    },
+    {
+      "file": "22-mobile-landing.png",
+      "width": 390,
+      "height": 1166,
+      "main_scroll_height": 1148
+    },
+    {
+      "file": "23-mobile-overview.png",
+      "width": 390,
+      "height": 2572,
+      "main_scroll_height": 2554
+    },
+    {
+      "file": "24-mobile-evidence.png",
+      "width": 390,
+      "height": 2338,
+      "main_scroll_height": 2320
+    },
+    {
+      "file": "25-cloudflare-landing.png",
+      "width": 1440,
+      "height": 1068,
+      "main_scroll_height": 1050
+    },
+    {
+      "file": "26-cloudflare-demo.png",
+      "width": 1440,
+      "height": 1402,
+      "main_scroll_height": 1384
+    }
+  ],
+  "download_transports": {
+    "demo-original-records.csv": {
+      "bytes": 28824,
+      "protocol": "http"
+    },
+    "demo-normalized-records.csv": {
+      "bytes": 31477,
+      "protocol": "http"
+    },
+    "demo-audience-filtered.csv": {
+      "bytes": 5124,
+      "protocol": "http"
+    },
+    "review-edited.pdf": {
+      "bytes": 55138,
+      "protocol": "http"
+    },
+    "review-edited.md": {
+      "bytes": 11438,
+      "protocol": "http"
+    },
+    "demo-findings.csv": {
+      "bytes": 18573,
+      "protocol": "http"
+    },
+    "northwind-original-records.csv": {
+      "bytes": 3260,
+      "protocol": "http"
+    },
+    "northwind-periods.csv": {
+      "bytes": 362,
+      "protocol": "http"
+    },
+    "workbook-audience-filtered.csv": {
+      "bytes": 333,
+      "protocol": "http"
+    },
+    "workbook-uncategorized.csv": {
+      "bytes": 273,
+      "protocol": "http"
+    },
+    "cloudflare-demo-records.csv": {
+      "bytes": 28824,
+      "protocol": "https"
+    }
+  },
+  "browser_errors": [],
+  "origin_hosts": [
+    "127.0.0.1:8766",
+    "impacts-hiring-favourites-couple.trycloudflare.com"
+  ]
+}

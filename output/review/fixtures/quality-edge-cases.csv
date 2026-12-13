@@ -1,0 +1,9 @@
+post_id,date,likes,comment_count,reach,platform,caption,views,engagement_rate_pct
+E-1,2026-11-01,12,1,100,IG,SYNTHETIC-PRIVATE-ROW-A,1.2k,13
+E-1,2026-11-01,12,1,100,IG,SYNTHETIC-PRIVATE-ROW-A,1.2k,13
+E-2,02/11/2026,30,,0,Instagram,Ambiguous date,"1,234",7.5%
+E-3,13/11/2026,-4,0,250,IG,Title,240,
+E-4,yesterday,9,2,250,ig,Bad date,110,
+E-5,2026-11-13,20,2,450,IG,A version,440,
+E-5,2026-11-13,21,2,450,Instagram,B version,441,
+E-6,2026-11-14,9,2,500,IG,Another record,480,

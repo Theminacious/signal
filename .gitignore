@@ -1,0 +1,34 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python and tool caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+*.secret*
+
+# Private datasets and confidential local outputs
+private_data/
+output/private/
+*.local.csv
+*.local.xlsx
+*.confidential.*
+
+# OS, editor, and agent artifacts
+.DS_Store
+.freebuff/
+.vscode/
+.idea/

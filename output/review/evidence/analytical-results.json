@@ -1,0 +1,273 @@
+{
+  "independent_csv_oracle": {
+    "posts": [
+      7,
+      14
+    ],
+    "totals": [
+      700,
+      1050
+    ],
+    "means": [
+      100.0,
+      75.0
+    ],
+    "medians": [
+      100,
+      75.0
+    ],
+    "engagement_rate_denominator_reach": 20300,
+    "rate": 0.08620689655172414,
+    "headline": "Total engagement rose 50.0%, while engagement per measured post fell 25.0%. Publishing volume rose 100.0%."
+  },
+  "edge_normalization": {
+    "raw": 8,
+    "usable": 5,
+    "engagement_nonmissing": 3,
+    "reach_rate": 0.041176470588235294,
+    "valid_dates": [
+      "2026-11-01",
+      "2026-02-11",
+      "2026-11-13",
+      "2026-11-14"
+    ],
+    "issues": {
+      "Exact duplicate rows": "1 duplicate rows were excluded.",
+      "Invalid or incomplete dates": "1 dates were excluded from date-based analyses.",
+      "Platform aliases normalized": "Multiple source spellings resolved to the same platform.",
+      "Missing values": "comments (1), reported_rate (5)",
+      "Invalid or negative metrics": "likes (1)",
+      "Conflicting post IDs": "2 rows with repeated scoped IDs were excluded.",
+      "Partial engagement definition": "Engagement uses likes + comments.",
+      "Source rate has an unverified denominator": "Imported rates are shown in normalized previews.",
+      "Views are a separate metric": "Views were kept separate from impressions and reach.",
+      "Days without records": "273 calendar days within the export have no rows.",
+      "Limited sample": "5 usable rows. Some rules require larger samples."
+    }
+  },
+  "custom_objective_scope": [
+    {
+      "objective": "Compare competitor campaigns and summarize audience feedback separately.",
+      "operations": [
+        "competitor"
+      ],
+      "window": [
+        30,
+        false
+      ]
+    },
+    {
+      "objective": "Which Instagram Reels in the Winter Drop campaign had the highest reach in the last 7 days?",
+      "operations": [
+        "format",
+        "campaign",
+        "deterioration"
+      ],
+      "window": [
+        7,
+        false
+      ]
+    },
+    {
+      "objective": "Compare conversion cost and CPA between Evergreen and Winter Drop campaigns.",
+      "operations": [
+        "campaign"
+      ],
+      "window": [
+        30,
+        false
+      ]
+    },
+    {
+      "objective": "Forecast sales and audit campaign engagement.",
+      "operations": [],
+      "window": [
+        30,
+        false
+      ]
+    },
+    {
+      "objective": "Compare the last two months.",
+      "operations": [
+        "deterioration"
+      ],
+      "window": [
+        30,
+        true
+      ]
+    }
+  ],
+  "named_scope_mismatch": {
+    "unfiltered_rows": 21,
+    "campaign_and_platform_labels_from_audit": [
+      {
+        "rule": "campaign",
+        "title": "Winter Drop trailed on median engagement",
+        "observation": "Evergreen had median engagement of 100 (7 measured posts). Winter Drop had 75 (14 posts), 25.0% lower."
+      },
+      {
+        "rule": "deterioration",
+        "title": "Median engagement declined across the comparison windows",
+        "observation": "Median engagement fell 25.0% from 100 to 75."
+      },
+      {
+        "rule": "format",
+        "title": "Carousel led format comparisons on median engagement",
+        "observation": "Carousel had median engagement of 100 (7 measured posts). Reel had 75 (14 posts), 25.0% lower."
+      }
+    ]
+  },
+  "competitor": {
+    "overlap_start": "2026-11-03",
+    "overlap_end": "2026-11-11",
+    "matched_medians": {
+      "Northwind Labs": 75.0,
+      "Acadia Mobile": 114.0
+    },
+    "matched_rows": {
+      "Northwind Labs": 13,
+      "Acadia Mobile": 9
+    },
+    "one_undated_or_nonoverlapping_account_effect": "One 1-post account outside the date range suppressed medians for all 3 accounts.",
+    "format_shares": [
+      {
+        "Account": "Northwind Labs",
+        "Value": "Reel",
+        "Rows": 14,
+        "Share of rows": 0.6666666666666666
+      },
+      {
+        "Account": "Northwind Labs",
+        "Value": "Carousel",
+        "Rows": 7,
+        "Share of rows": 0.3333333333333333
+      },
+      {
+        "Account": "Acadia Mobile",
+        "Value": "Reel",
+        "Rows": 8,
+        "Share of rows": 0.8888888888888888
+      },
+      {
+        "Account": "Acadia Mobile",
+        "Value": "Image",
+        "Rows": 1,
+        "Share of rows": 0.1111111111111111
+      }
+    ]
+  },
+  "audience": {
+    "rows": 13,
+    "theme_counts": {
+      "Battery and charging": 3,
+      "Other": 3,
+      "Software updates": 3,
+      "Availability and pricing": 2,
+      "Camera experience": 2,
+      "Service and repairs": 1
+    },
+    "example_misclassifications": [
+      {
+        "Source row": 4,
+        "Theme": "Service and repairs",
+        "Comment": "Please add eSIM support. Message me [handle]",
+        "Intent": "Feature request",
+        "Sentiment": "Unclear"
+      },
+      {
+        "Source row": 5,
+        "Theme": "Camera experience",
+        "Comment": "No issues with the camera; good night mode.",
+        "Intent": "Positive feedback cue",
+        "Sentiment": "Positive (source label)"
+      },
+      {
+        "Source row": 6,
+        "Theme": "Software updates",
+        "Comment": "Great, another update that broke everything.",
+        "Intent": "Positive feedback cue",
+        "Sentiment": "Positive cue"
+      },
+      {
+        "Source row": 7,
+        "Theme": "Other",
+        "Comment": "Payment went through twice; still waiting for a refund.",
+        "Intent": "General feedback",
+        "Sentiment": "Unclear"
+      },
+      {
+        "Source row": 8,
+        "Theme": "Other",
+        "Comment": "Refund pending for two weeks.",
+        "Intent": "General feedback",
+        "Sentiment": "Unclear"
+      }
+    ]
+  },
+  "uncached_formula": {
+    "rows": 1,
+    "usable_likes": 0
+  },
+  "controlled_mix_shift": {
+    "within_platform_mean_prior_and_current": {
+      "Instagram": [
+        200,
+        200
+      ],
+      "Facebook": [
+        45,
+        45
+      ]
+    },
+    "composition_counts": [
+      {
+        "Instagram": 63,
+        "Facebook": 7
+      },
+      {
+        "Instagram": 56,
+        "Facebook": 84
+      }
+    ],
+    "findings": [
+      {
+        "rule": "aggregate",
+        "observation": "Total engagement rose 16.0%, while engagement per measured post fell 42.0%. Publishing volume rose 100.0%.",
+        "recommendation": "Review the extra publishing slots and protect formats with higher observed yield."
+      },
+      {
+        "rule": "format",
+        "observation": "Reel had median engagement of 200 (119 measured posts). Image had 45 (91 posts), 77.5% lower.",
+        "recommendation": "Compare matched Reel and Image posts in a controlled publishing test."
+      }
+    ]
+  },
+  "additional_import_edges": {
+    "empty.csv": {
+      "source_rows": 0,
+      "metric_observations": 0,
+      "issues": [
+        "Empty dataset",
+        "Limited sample"
+      ]
+    },
+    "preamble.csv": {
+      "error": "Row 3 has more fields than the header. Check delimiters and quoting."
+    },
+    "unsupported.xls": {
+      "error": "Upload a CSV or XLSX file."
+    },
+    "unterminated.csv": {
+      "error": "Could not read this file. Check that it opens correctly, then re-export as CSV or XLSX."
+    },
+    "india.csv": {
+      "source_rows": 3,
+      "metric_observations": 2,
+      "issues": [
+        "Invalid or negative metrics",
+        "Partial engagement definition",
+        "Limited sample"
+      ]
+    }
+  }
+}

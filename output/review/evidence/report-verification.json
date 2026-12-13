@@ -1,0 +1,31 @@
+{
+  "review-edited.pdf": {
+    "pages": 6,
+    "seen_page_numbers": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "text_outside_page": 0,
+    "includes_latin_edit": true,
+    "includes_hindi_edit": false
+  },
+  "signal-sample-audit.pdf": {
+    "pages": 6,
+    "seen_page_numbers": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "text_outside_page": 0,
+    "includes_latin_edit": false,
+    "includes_hindi_edit": false
+  },
+  "markdown_edit_preserved_hindi": true
+}
