@@ -1,0 +1,101 @@
+{
+  "browser": "158.0.8127.109",
+  "private_export_isolation": {
+    "raw_evidence": {
+      "bytes": 28824,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    },
+    "normalized_evidence": {
+      "bytes": 31477,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    },
+    "filtered_findings_csv": {
+      "bytes": 18238,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    },
+    "period_csv": {
+      "bytes": 648,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    },
+    "audience_csv": {
+      "bytes": 6699,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    },
+    "pdf": {
+      "bytes": 58425,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    },
+    "markdown": {
+      "bytes": 14526,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    },
+    "report_findings_csv": {
+      "bytes": 18238,
+      "transport": "blob",
+      "origin_after_transfer_readable": false,
+      "same_profile_tab_readable": false,
+      "other_context_readable": false,
+      "other_context_after_owner_close_readable": false,
+      "same_profile_after_owner_close_readable": false,
+      "after_owner_context_close_readable": false
+    }
+  },
+  "private_http_export_requests": 0,
+  "confirmed_date_scope": "01 Nov 2026 to 14 Nov 2026, after explicit confirmation",
+  "scope_regression": {
+    "matching_posts": 14,
+    "ranked_posts": 10,
+    "metric": "Reach",
+    "period": "2026-11-08 to 2026-11-14"
+  },
+  "public_demo": {
+    "health_status": 200,
+    "HTTPS": false,
+    "demo_findings": 17,
+    "uploads_enabled": false,
+    "gemini_enabled": false,
+    "pdf_transport": "blob"
+  }
+}

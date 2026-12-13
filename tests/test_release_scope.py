@@ -262,7 +262,7 @@ def test_public_demo_mode_hides_uploads_and_provider(monkeypatch):
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py").run()
     assert not app.exception
     assert not any(button.label == "Import your data" for button in app.button)
-    next(button for button in app.button if button.label == "Launch synthetic demo").click().run()
+    next(button for button in app.button if button.label == "Try a sample audit").click().run()
     assert len(app.session_state["work"].investigation.findings) == 17
     app.radio(key="page").set_value("New Investigation").run()
     assert not any(option.label == "Use Gemini for this investigation" for option in app.checkbox)
@@ -279,12 +279,46 @@ def test_hosted_entrypoint_forces_public_demo_and_strips_keys(monkeypatch):
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py").run()
     assert not app.exception
     assert not any(button.label == "Import your data" for button in app.button)
-    next(button for button in app.button if button.label == "Launch synthetic demo").click().run()
+    next(button for button in app.button if button.label == "Try a sample audit").click().run()
     assert len(app.session_state["work"].investigation.findings) == 17
     app.radio(key="page").set_value("New Investigation").run()
     assert not any(option.label == "Use Gemini for this investigation" for option in app.checkbox)
     app.radio(key="page").set_value("Data Workspace").run()
     assert not app.get("file_uploader")
+
+
+def test_simplified_ux_navigation_and_example_questions():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py", default_timeout=15).run()
+    assert not app.exception
+    next(button for button in app.button if button.label == "Try a sample audit").click().run()
+    assert not app.exception
+    for page_key in (
+        "Overview", "New Investigation", "Audit Findings", "Content DNA",
+        "Competitor Intelligence", "Audience Intelligence", "Reports", "Data Workspace", "Settings",
+    ):
+        app.radio(key="page").set_value(page_key).run()
+        assert not app.exception, page_key
+    app.radio(key="page").set_value("New Investigation").run()
+    next(button for button in app.button if button.label == "Check whether growth is healthy").click().run()
+    assert not app.exception
+    assert app.session_state["ask_objective_text"] == "Check whether growth is healthy"
+
+
+def test_competitor_summary_withholds_single_account_metric():
+    import pandas as pd
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py", default_timeout=15).run()
+    next(button for button in app.button if button.label == "Try a sample audit").click().run()
+    competitor = next(data for data in app.session_state["datasets"] if data.kind == "Competitor performance")
+    for field in ("likes", "comments", "shares", "saves", "interactions"):
+        if field in competitor.frame:
+            competitor.frame[field] = pd.NA
+    app.radio(key="page").set_value("Competitor Intelligence").run()
+    assert not app.exception
+    assert any("Engagement comparison" in item.value and "Withheld" in item.value for item in app.html)
 
 
 def test_stale_findings_cleared_when_scope_becomes_unsupported(make_dataset):

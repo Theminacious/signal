@@ -88,12 +88,12 @@ def switched_workspace(context, url):
     page.set_default_timeout(15000)
     status = page.goto(url, wait_until="domcontentloaded", timeout=35000).status
     assert status == 200, status
-    heading(page, "Turn data into decisions.")
+    heading(page, "Turn marketing exports into clear decisions.")
     return page
 
 
 def demo(page):
-    page.get_by_role("button", name="Launch synthetic demo").click()
+    page.get_by_role("button", name="Try a sample audit").click()
     heading(page, "Audit overview")
     text(page, "The audit surfaced 17 findings")
 
@@ -140,7 +140,7 @@ def verify_private(browser, url, results):
     text(b, "No sources loaded")
     text(sibling, "No sources loaded")
 
-    a.get_by_role("button", name="Inspect evidence").first.click()
+    a.get_by_role("button", name="View supporting evidence").first.click()
     heading(a, "Audit findings")
     tab(a, "Evidence explorer")
     artifacts = {"raw_evidence": download(a, "Download supporting records CSV")}
@@ -155,15 +155,16 @@ def verify_private(browser, url, results):
     artifacts["period_csv"] = download(a, "Download period comparison CSV")
     assert any(row["Total"] == "13584.0" for row in csv_rows(artifacts["period_csv"][1]))
 
-    navigate(a, "Audience Intelligence", "Audience intelligence")
+    navigate(a, "Audience Feedback", "Audience Feedback")
     artifacts["audience_csv"] = download(a, "Download selected comments CSV")
     assert csv_rows(artifacts["audience_csv"][1])
 
     navigate(a, "Reports", "Reports")
+    a.locator("summary").filter(has_text="Customize report sections and narrative").click()
     a.get_by_role("textbox", name="Report title", exact=True).fill("SIGNAL release verification")
     a.get_by_role("textbox", name="Executive summary narrative").fill(MARKER)
     a.get_by_role("button", name="Apply report edits", exact=True).click()
-    text(a, "Report edits applied")
+    expect(a.get_by_role("textbox", name="Executive summary narrative")).to_have_value(MARKER)
     artifacts["pdf"] = download(a, "Download PDF")
     artifacts["markdown"] = download(a, "Download Markdown")
     first_markdown = artifacts["markdown"][1]
@@ -197,7 +198,7 @@ def verify_scopes(browser, url, results):
     context = browser.new_context(viewport={"width": 1440, "height": 1600}, accept_downloads=True)
     page = switched_workspace(context, url)
     page.get_by_role("button", name="Import your data", exact=True).click()
-    heading(page, "Data workspace")
+    heading(page, "Manage Data")
     fixtures = ROOT / "output" / "review" / "fixtures"
     page.locator('input[type="file"]').set_input_files([
         fixtures / "northwind-social.csv", fixtures / "quality-edge-cases.csv",
@@ -206,10 +207,10 @@ def verify_scopes(browser, url, results):
     text(page, "Imported 2 dataset(s).")
     choose(page, "Dataset or worksheet", "quality-edge-cases.csv")
     text(page, "This source needs date confirmation")
-    navigate(page, "New Investigation", "New investigation")
-    text(page, "Confirm ambiguous dates before using quality-edge-cases.csv")
+    navigate(page, "Ask SIGNAL", "Ask SIGNAL")
+    text(page, "Confirm ambiguous dates in Manage Data before using quality-edge-cases.csv")
     expect(page.get_by_role("button", name="Run investigation", exact=True)).to_be_disabled()
-    navigate(page, "Data Workspace", "Data workspace")
+    navigate(page, "Manage Data", "Manage Data")
     choose(page, "Dataset or worksheet", "quality-edge-cases.csv")
     tab(page, "Column mapping")
     choose(page, "Date format", "Day first · DD/MM/YYYY")
@@ -228,7 +229,7 @@ def verify_scopes(browser, url, results):
     choose(page, "Likes", "Applause")
     page.get_by_role("button", name="Save column mapping").click()
     text(page, "Column mapping saved.")
-    navigate(page, "New Investigation", "New investigation")
+    navigate(page, "Ask SIGNAL", "Ask SIGNAL")
     objective = page.get_by_role("textbox", name="Audit objective")
     objective.fill(SCOPE_PROMPT)
     objective.press("Tab")
@@ -263,14 +264,14 @@ def verify_public(browser, url, results):
     assert not origin.get_by_role("button", name="Import your data").count()
     health = origin.request.get(url.rstrip("/") + "/_stcore/health")
     assert health.status == 200 and health.text().strip() == "ok"
-    navigate(origin, "Data Workspace", "Data workspace")
+    navigate(origin, "Manage Data", "Manage Data")
     text(origin, "Private file uploads are disabled")
     assert not origin.locator('input[type="file"]').count()
-    navigate(origin, "Overview", "Turn data into decisions.")
+    navigate(origin, "Overview", "Turn marketing exports into clear decisions.")
     demo(origin)
-    heading(origin, "Executive action plan")
+    heading(origin, "What to do next")
     capture(origin, PUBLIC_DIR / "public-demo.png")
-    navigate(origin, "New Investigation", "New investigation")
+    navigate(origin, "Ask SIGNAL", "Ask SIGNAL")
     assert not origin.get_by_role("checkbox", name="Use Gemini for this investigation").count()
     navigate(origin, "Reports", "Reports")
     pdf_url, payload = download(origin, "Download PDF")

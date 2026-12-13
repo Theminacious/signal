@@ -46,12 +46,42 @@ def content_chart(frame, metric):
     data = frame.dropna(subset=[metric]).copy()
     if data.empty:
         return
-    fig = px.scatter(data, x="Rows", y=metric, size="Rows", size_max=29,
+    fig = px.scatter(data, x="Rows", y=metric, size="Rows", size_max=29, text="Category",
                      hover_name="Category", custom_data=["Category"], color_discrete_sequence=[ACCENT])
-    fig.update_traces(marker=dict(opacity=.78, line=dict(width=1, color="#225847")),
-                      hovertemplate="<b>%{customdata[0]}</b><br>Published rows: %{x}<br>Median: %{y:,.1f}<extra></extra>")
-    fig.update_xaxes(title="Published rows")
-    st.plotly_chart(_theme(fig, height=320), width="stretch", config={"displayModeBar": False}, key="category-chart")
+    fig.update_traces(
+        marker=dict(opacity=.78, line=dict(width=1, color="#225847")),
+        textposition="top center", textfont=dict(size=11, color="#172620"),
+        hovertemplate="<b>%{customdata[0]}</b><br>Posts published: %{x}<br>Median: %{y:,.1f}<extra></extra>",
+    )
+    fig.update_xaxes(title="Posts published")
+    st.plotly_chart(_theme(fig, height=340), width="stretch", config={"displayModeBar": False}, key="category-chart")
+
+
+def competitor_bar_chart(frame, column, title, key):
+    data = frame.dropna(subset=[column]).copy()
+    if data.empty:
+        return
+    fig = px.bar(data, x="Account", y=column, color="Dataset",
+                 color_discrete_sequence=["#24594A", "#70A293"],
+                 hover_data=[col for col in ("Rows", "Platform") if col in data], text=column)
+    fig.update_traces(texttemplate="%{text:,.1f}" if data[column].dtype.kind == "f" else "%{text}",
+                      textposition="outside")
+    fig.update_yaxes(title=title)
+    fig.update_xaxes(title=None)
+    st.plotly_chart(_theme(fig, height=290), width="stretch", config={"displayModeBar": False}, key=key)
+
+
+def audience_theme_chart(counts):
+    if counts.empty:
+        return
+    ordered = counts.sort_values(["Comments", "Theme"], ascending=[True, False])
+    fig = px.bar(ordered, y="Theme", x="Comments", orientation="h", color_discrete_sequence=[ACCENT],
+                 text="Comments", hover_data=["Suggested action"])
+    fig.update_traces(textposition="outside")
+    fig.update_yaxes(title=None)
+    fig.update_xaxes(title="Matching comments (themes can overlap)")
+    st.plotly_chart(_theme(fig, height=max(240, 38 * len(ordered) + 70)), width="stretch",
+                    config={"displayModeBar": False}, key="audience-theme-chart")
 
 
 def mix_chart(frame):

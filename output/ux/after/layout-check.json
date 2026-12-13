@@ -1,0 +1,20 @@
+{
+  "screenshots": [
+    "local-landing.png",
+    "public-landing.png",
+    "overview.png",
+    "ask-signal.png",
+    "content-performance.png",
+    "competitors.png",
+    "audience-feedback.png",
+    "reports.png",
+    "mobile-landing.png",
+    "mobile-overview.png"
+  ],
+  "mobile": {
+    "viewport": 390,
+    "document": 390,
+    "main": 390
+  },
+  "pdf_bytes": 58420
+}

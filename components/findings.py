@@ -15,16 +15,20 @@ from core.exports import csv_bytes, evidence_records, findings_table
 from core.investigator import OPERATION_LABELS
 
 
-def finding_card(finding, source, open_finding=None):
+def finding_card(finding, source, open_finding=None, *, show_interpretation=False):
     with st.container(border=True):
         high = " high" if finding.severity in ("High", "Critical") else ""
+        takeaways = ""
+        if show_interpretation:
+            takeaways = f'<p class="signal-copy"><strong>What this means:</strong> {escape(finding.interpretation)}</p>'
         st.html(f'<span class="signal-rule{high}">{escape(finding.severity)}</span>'
                 f'<span class="signal-meta">{escape(OPERATION_LABELS[finding.rule])}</span>'
                 f'<h3 class="signal-card-title">{escape(finding.title)}</h3>'
                 f'<p class="signal-copy">{escape(finding.observation)}</p>'
+                f'{takeaways}'
                 f'<span class="signal-meta">{escape(source)} · {finding.sample_size:,} supporting rows</span>')
         if open_finding:
-            st.button("Inspect evidence", key=f"open-{finding.id}", on_click=open_finding, args=(finding.id,))
+            st.button("View supporting evidence", key=f"open-{finding.id}", on_click=open_finding, args=(finding.id,))
 
 
 def trace(work):
@@ -54,7 +58,7 @@ def findings_page(work, go):
     page("Audit findings", "Review observations, their supporting records, and what to test next.")
     if work is None:
         st.info("Run an investigation to see findings and evidence.")
-        st.button("Open investigations", on_click=go, args=("New Investigation",), type="primary")
+        st.button("Ask SIGNAL", on_click=go, args=("New Investigation",), type="primary")
         return
     results = work.investigation.findings
     by_id = {data.id: data for data in work.datasets}
@@ -103,8 +107,10 @@ def findings_page(work, go):
         finding_card(finding, dataset.name)
         observation_tab, evidence_tab, recommendation_tab = st.tabs(["Interpretation", "Evidence explorer", "Experiment"])
         with observation_tab:
-            section("Why it matters")
+            section("What this means")
             st.text(finding.interpretation)
+            section("What to do next")
+            st.text(finding.recommendation.action)
             st.markdown(f"**Descriptive confidence** · {finding.confidence}")
             if finding.limitations:
                 section("What to verify")

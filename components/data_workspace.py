@@ -78,7 +78,7 @@ def quality(data):
 
 
 def data_page(state, invalidate, go, *, public_demo=False):
-    page("Data workspace", "Import sources, confirm the detected fields, and resolve data quality issues before running an audit.")
+    page("Manage Data", "Import CSV or Excel files, confirm detected fields and dates, and resolve data quality issues before auditing.")
     if public_demo:
         st.info("This public workspace uses the bundled synthetic datasets. Private file uploads are disabled.")
     else:
@@ -209,4 +209,4 @@ def data_page(state, invalidate, go, *, public_demo=False):
         frame = data.source.raw if view == "Original records" else data.frame
         st.caption(f"First {min(len(frame), 150)} rows. Source row numbers match the original CSV or workbook sheet.")
         st.dataframe(frame.head(150).reset_index().astype("string"), width="stretch", hide_index=True)
-    st.button("Set up an investigation", on_click=go, args=("New Investigation",))
+    st.button("Ask SIGNAL", on_click=go, args=("New Investigation",))

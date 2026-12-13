@@ -16,7 +16,7 @@ from components.report_builder import report_page
 from components.styles import copy, inject, page, section, stat
 from core.actions import action_plan
 from core.importer import read_file
-from core.metrics import metric_values
+from core.metrics import change, metric_values
 from core.planner import TEMPLATES, gemini_request
 from core.schema import prepare
 from core.scope import METRICS
@@ -44,6 +44,17 @@ PAGES = (
     "Overview", "New Investigation", "Audit Findings", "Content DNA", "Competitor Intelligence",
     "Audience Intelligence", "Reports", "Data Workspace", "Settings",
 )
+NAV_LABELS = {
+    "Overview": "Overview",
+    "New Investigation": "Ask SIGNAL",
+    "Audit Findings": "Audit Findings",
+    "Content DNA": "Content Performance",
+    "Competitor Intelligence": "Competitors",
+    "Audience Intelligence": "Audience Feedback",
+    "Reports": "Reports",
+    "Data Workspace": "Manage Data",
+    "Settings": "Settings",
+}
 state = st.session_state
 DEFAULTS = {
     "datasets": [], "origin": None, "overrides": {}, "mapping_versions": {}, "upload_version": 0,
@@ -120,28 +131,71 @@ def start_demo():
 
 def empty_overview():
     with st.container(key="welcome"):
-        page("Turn data into decisions.",
-             "Find the patterns that matter in your marketing data, trace them to the source, and share a report your team can use.",
-             kicker="Marketing audit workspace")
+        page("Turn marketing exports into clear decisions.",
+             "See why your social performance changed, verify every number against your posts, and export an executive report in minutes.",
+             kicker="Personal marketing audit assistant")
     first, second = st.columns(2, gap="medium")
     with first, st.container(border=True):
         if PUBLIC_DEMO:
-            section("Public synthetic workspace")
-            copy("Explore fictional records and save synthetic reports. Private uploads and Gemini are disabled here.")
+            section("Try a sample brand audit")
+            copy("Explore 90 days of fictional social posts, competitor benchmarks, and customer comments for Aster Mobile—no files required.")
+            st.button("Try a sample audit", type="primary", on_click=start_demo)
         else:
-            section("Start with your data")
-            copy("Bring CSV exports or Excel workbooks. Review detected columns, then investigate the metrics you care about.")
+            section("Analyze your own exports")
+            copy("Upload CSV or Excel files of your posts (include a date, platform, and engagement metrics like likes, comments, shares, or reach). "
+                 "You can also add competitor posts or audience comments.")
             st.button("Import your data", type="primary", on_click=go, args=("Data Workspace",))
     with second, st.container(border=True):
-        section("Explore a sample audit")
-        copy("Investigate 90 days of performance, competitor posts, and audience comments from a fictional smartphone brand.")
-        st.button("Launch synthetic demo", on_click=start_demo)
-    section("From source to report")
+        if PUBLIC_DEMO:
+            section("Public synthetic workspace")
+            copy("Private file uploads and Gemini AI calls are disabled on this hosted demo. To audit your own CSV/Excel exports, run SIGNAL locally.")
+        else:
+            section("Explore a sample audit first")
+            copy("See how SIGNAL works with 90 days of fictional performance, competitor posts, and customer comments for Aster Mobile.")
+            st.button("Try a sample audit", on_click=start_demo)
+    section("How it works")
     st.html("""<div class="signal-steps">
-        <div><strong>Check coverage</strong><span>Review dates, metrics, and gaps before comparing performance.</span></div>
-        <div><strong>Verify the evidence</strong><span>Inspect exact calculations and the original records behind each finding.</span></div>
-        <div><strong>Share decisions</strong><span>Edit the executive report and export it with suggested experiments.</span></div>
+        <div><strong>1. Load or sample data</strong><span>Confirm your columns and dates once so every comparison is accurate.</span></div>
+        <div><strong>2. Surface what changed</strong><span>Spot efficiency drops, winning formats, and campaign gaps backed by source rows.</span></div>
+        <div><strong>3. Export a clean report</strong><span>Download a ready-to-share PDF, Markdown summary, or supporting CSV.</span></div>
     </div>""")
+
+
+def _overview_readouts(work):
+    findings = work.investigation.findings
+    metric = work.spec.metrics[0] if work.spec.metrics else "interactions"
+    aggregate = next((item for item in findings if item.rule == "aggregate"), None)
+    if aggregate is not None and len(aggregate.evidence.table) >= 2:
+        table = aggregate.evidence.table
+        before, after = table.iloc[0], table.iloc[1]
+        total_delta = change(before["Total"], after["Total"])
+        per_post_delta = change(before["Per post"], after["Per post"])
+        volume_delta = change(before["Published"], after["Published"])
+        high_count = sum(1 for item in findings if item.severity in ("High", "Critical"))
+        if total_delta is not None and per_post_delta is not None and volume_delta is not None:
+            return [
+                (f"{total_delta:+.1%}", "Total engagement change",
+                 f"{before['Total']:,.0f} → {after['Total']:,.0f} across windows"),
+                (f"{per_post_delta:+.1%}", "Engagement per post",
+                 f"{before['Per post']:,.1f} → {after['Per post']:,.1f} per measured post"),
+                (f"{volume_delta:+.1%}", "Publishing volume",
+                 f"{int(before['Published']):,} → {int(after['Published']):,} posts"),
+                (f"{len(findings):,}", "Findings surfaced",
+                 f"{high_count} high priority · {len(work.datasets)} datasets"),
+            ]
+    main = next((data for data in work.datasets if data.kind == "Brand performance"), None)
+    readouts = [
+        (str(len(work.datasets)), "Datasets", "Selected for this audit"),
+        (f"{len(findings):,}", "Findings", "Thresholds met"),
+    ]
+    if main is not None:
+        values = metric_values(main.frame, metric)
+        if len(values):
+            readouts.extend([
+                (f"{len(main.frame):,}", "Usable brand posts", coverage(main)),
+                (f"{values.median():,.0f}", f"Median {METRICS[metric].lower()}", f"{len(values):,} measured posts"),
+            ])
+    return readouts
 
 
 def overview():
@@ -149,64 +203,60 @@ def overview():
         empty_overview()
         return
     work = state.work
-    page("Audit overview", "Review the main findings, decide what to test, and check the source coverage.",
+    page("Audit overview", "Start with the biggest performance shifts, see what they mean, and decide what to do next.",
          kicker="Synthetic demo · Aster Mobile" if state.origin == "demo" else "Current workspace")
     if work is None:
-        st.info("Your datasets are ready to review. Run an investigation to generate an executive summary.")
+        st.info("Your datasets are ready. Ask SIGNAL a question or review data quality to generate findings.")
         left, right, _ = st.columns([1, 1, 2])
-        left.button("Review data quality", on_click=go, args=("Data Workspace",))
-        right.button("New investigation", type="primary", on_click=go, args=("New Investigation",))
+        left.button("Manage Data", on_click=go, args=("Data Workspace",))
+        right.button("Ask SIGNAL", type="primary", on_click=go, args=("New Investigation",))
     else:
-        st.html('<div class="signal-summary"><h2 class="signal-section">Executive summary</h2>'
-                f'<p>{escape(executive_summary(work))}</p></div>')
+        top_left, top_right = st.columns([3, 1], gap="medium", vertical_alignment="center")
+        with top_left:
+            st.html('<div class="signal-summary"><h2 class="signal-section">Executive summary</h2>'
+                    f'<p>{escape(executive_summary(work))}</p></div>')
+        with top_right:
+            st.button("Create executive report", on_click=go, args=("Reports",), type="primary", width="stretch")
+            st.button("Ask a follow-up", on_click=go, args=("New Investigation",), width="stretch")
         findings = work.investigation.findings
-        metric = work.spec.metrics[0] if work.spec.metrics else "interactions"
         if work.spec.focused:
             st.caption(f"Focused investigation · {work.matching_records:,} matching records")
-        main = next((data for data in work.datasets if data.kind == "Brand performance"), None)
-        readouts = [(str(len(work.datasets)), "Datasets", "Selected for this audit"),
-                    (f"{len(findings):,}", "Findings", "Thresholds met")]
-        if main is not None:
-            values = metric_values(main.frame, metric)
-            if len(values):
-                readouts.extend([(f"{len(main.frame):,}", "Usable brand records", coverage(main)),
-                                 (f"{values.median():,.0f}", f"Median {METRICS[metric].lower()}", f"{len(values):,} measured brand rows")])
+        readouts = _overview_readouts(work)
         cols = st.columns(len(readouts))
         for col, (value, label, note) in zip(cols, readouts):
             with col:
                 stat(label, value, note)
         if findings:
             source_names = {data.id: data.name for data in work.datasets}
-            left, right = st.columns([1.7, 1], gap="medium")
+            left, right = st.columns([1.65, 1], gap="medium")
             with left:
-                section("Priority findings")
+                section("Top 3 priority findings")
                 for finding in findings[:3]:
-                    finding_card(finding, source_names[finding.evidence.dataset_id], open_finding)
+                    finding_card(finding, source_names[finding.evidence.dataset_id], open_finding,
+                                 show_interpretation=True)
                 st.button("View all findings", on_click=go, args=("Audit Findings",))
             with right:
-                section("Executive action plan")
+                section("What to do next")
+                st.caption("Prioritized actions, practical tests, and measures to watch.")
                 for decision in action_plan(work):
                     finding = decision.finding
                     with st.container(border=True):
                         recommendation = finding.recommendation
                         st.html(f'<p class="signal-meta">Priority {decision.priority} · {escape(finding.severity)}</p>'
                                 f'<p class="signal-card-title">{escape(recommendation.action)}</p>'
-                                f'<p class="signal-copy">{escape(finding.observation)}</p>'
-                                f'<p class="signal-copy">{escape(recommendation.experiment)}</p>'
+                                f'<p class="signal-copy"><strong>Test:</strong> {escape(recommendation.experiment)}</p>'
                                 f'<p class="signal-meta">{escape(recommendation.metric)} · {escape(recommendation.evaluation)}</p>')
-                        with st.expander("Evidence and limitations"):
+                        with st.expander("Supporting evidence & limits"):
                             st.text(decision.evidence)
                             st.text(recommendation.risk)
-                            for limitation in finding.limitations:
-                                st.text(limitation)
-                            st.button("Open decision evidence", key=f"decision-{finding.id}",
+                            st.button("View supporting evidence", key=f"decision-{finding.id}",
                                       on_click=open_finding, args=(finding.id,))
-                st.button("Open executive report", on_click=go, args=("Reports",), type="primary")
+                st.button("Open executive report", on_click=go, args=("Reports",), type="primary", width="stretch")
         else:
             left, center, right = st.columns(3)
             left.button("Review investigation steps", on_click=go, args=("Audit Findings",))
             if work.audience:
-                center.button("Open audience themes", on_click=go, args=("Audience Intelligence",))
+                center.button("Open audience feedback", on_click=go, args=("Audience Intelligence",))
             if work.competitor:
                 right.button("Open competitor comparison", on_click=go, args=("Competitor Intelligence",))
     with st.expander("Dataset coverage", expanded=work is None):
@@ -214,7 +264,7 @@ def overview():
         for data in state.datasets:
             designation = " · selected for audit" if data.id in by_id else ""
             st.text(f"{data.name} · {len(data.frame):,} usable rows · {coverage(data)}{designation}")
-        st.button("Open data workspace", on_click=go, args=("Data Workspace",))
+        st.button("Manage Data", on_click=go, args=("Data Workspace",))
 
 
 def analysis_sources():
@@ -251,7 +301,7 @@ with st.sidebar:
     st.html('<div class="brand-lockup"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
             '<div><div class="brand-name">SIGNAL</div><div class="brand-descriptor">Audit &amp; intelligence</div></div></div>')
     st.html('<div class="sidebar-label">Workspace</div>')
-    destination = st.radio("Workspace navigation", PAGES, key="page", label_visibility="collapsed")
+    destination = st.radio("Workspace navigation", PAGES, key="page", format_func=NAV_LABELS.get, label_visibility="collapsed")
     st.divider()
     ai_key, _, ai_sdk = ai_context()
     status = "Gemini configured" if ai_key and ai_sdk else "Local analysis"

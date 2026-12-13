@@ -185,7 +185,7 @@ def test_no_api_key_streamlit_demo(monkeypatch):
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py", default_timeout=15).run()
     assert not app.exception
-    next(button for button in app.button if button.label == "Launch synthetic demo").click().run()
+    next(button for button in app.button if button.label == "Try a sample audit").click().run()
     assert not app.exception
     assert len(app.session_state["work"].investigation.findings) == 17
     app.radio(key="page").set_value("Audit Findings").run()
