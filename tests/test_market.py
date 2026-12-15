@@ -120,7 +120,8 @@ def test_local_dashboard_is_session_bound(monkeypatch, tmp_path):
     second = AppTest.from_file(ROOT / "app.py").run()
     assert "live_run" not in second.session_state
     hosted = AppTest.from_file(ROOT / "streamlit_app.py").run()
-    assert "Live Market Intelligence" not in hosted.radio(key="page").options
+    assert hosted.selectbox(key="workspace_mode").value == "Market Intelligence"
+    assert "Market Pulse" in hosted.radio(key="market_nav").options
 
 
 @pytest.mark.skipif(os.getenv("SIGNAL_RUN_META_INTEGRATION") != "1", reason="Opt-in Meta network check")

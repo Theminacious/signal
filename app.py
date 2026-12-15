@@ -307,7 +307,7 @@ def settings():
 with st.sidebar:
     st.html('<div class="brand-lockup"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
             '<div><div class="brand-name">SIGNAL</div><div class="brand-descriptor">Market intelligence</div></div></div>')
-    if LIVE_ENABLED:
+    if LIVE_ENABLED or is_hosted():
         workspace = st.selectbox(
             "Workspace", ("Market Intelligence", "CSV/Excel Audit"),
             index=0 if is_hosted() or os.getenv("SIGNAL_MARKET_HOME") == "1" or pilot_enabled() else 1, key="workspace_mode",
@@ -322,7 +322,7 @@ if workspace == "Market Intelligence":
     from components.live_market import market_page
 
     ai_key, _, ai_sdk = ai_context()
-    market_page(optional_ai if ai_key and ai_sdk else None)
+    market_page(optional_ai if ai_key and ai_sdk else None, allow_live=LIVE_ENABLED)
     st.stop()
 
 if pending := state.pop("pending_page", None):

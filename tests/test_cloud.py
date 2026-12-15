@@ -170,22 +170,57 @@ def test_hosted_routing_blocks_uninvited_session_and_clears_previous_live_result
     assert not any(item.label == "Live Market Intelligence Mode" for item in app.button)
 
 
-def test_hosted_authorized_ui_can_return_to_demo(monkeypatch):
+def test_anonymous_hosted_market_preview_uses_no_private_storage(monkeypatch):
     import streamlit as st
     from components import live_market
 
+    closed_config = {**CONFIG, "enabled": False, "meta_approved": False, "security_verified": False}
+    monkeypatch.setattr(st, "secrets", {"signal_cloud": closed_config, "signal_auth": AUTH_CONFIG})
+    monkeypatch.setattr(live_market, "_store", lambda: pytest.fail("anonymous preview accessed private storage"))
+    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py").run()
+    assert not app.exception
+    assert app.selectbox(key="workspace_mode").value == "Market Intelligence"
+    assert tuple(app.radio(key="market_nav").options) == (
+        "Market Pulse", "Competitors", "Campaigns", "Content Explorer", "Product Intelligence",
+        "Opportunities", "Content Studio", "Ask SIGNAL", "Market History", "Reports",
+    )
+    assert any(item.label == "Your brand’s Instagram profile URL" for item in app.text_input)
+    assert any(item.proto.disabled for item in app.button if item.label == "Analyze my market")
+    assert any(item.proto.disabled for item in app.button if item.label == "Verify Instagram account")
+    assert any("Market preview · live access remains closed pending approval and security review" in item.value
+               for item in app.caption)
+    app.radio(key="market_nav").set_value("Market History").run()
+    assert any("required to access saved history" in item.value for item in app.info)
+    assert not app.exception
+
+
+def test_hosted_authorized_ui_defaults_to_market_and_can_return_to_demo(monkeypatch):
+    import streamlit as st
+    from components import live_market
+    from live_data.workspace import Preferences
+
     session = authenticate_password(CONFIG, AUTH_CONFIG, "stakeholder", PASSWORD, MemoryAttemptStore())
+
+    class Store:
+        def load(self):
+            return Preferences()
+
     monkeypatch.setattr(st, "secrets", {"signal_cloud": CONFIG, "signal_auth": AUTH_CONFIG})
-    monkeypatch.setattr(live_market, "market_page", lambda *_: st.title("Authorized workspace"))
+    monkeypatch.setattr(live_market, "_store", Store)
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py")
     app.session_state["_signal_auth_session"] = asdict_session(session)
     app.run()
-    next(item for item in app.button if item.label == "Live Market Intelligence Mode").click().run()
-    assert any(item.value == "Authorized workspace" for item in app.title)
+    assert tuple(app.radio(key="market_nav").options) == (
+        "Market Pulse", "Competitors", "Campaigns", "Content Explorer", "Product Intelligence",
+        "Opportunities", "Content Studio", "Ask SIGNAL", "Market History", "Reports",
+    )
+    assert any(item.label == "Your brand’s Instagram profile URL" for item in app.text_input)
+    assert any(item.label == "Competitor profile URLs, one per line" for item in app.text_area)
+    assert not any(item.label == "Live Market Intelligence Mode" for item in app.button)
     app.session_state["live_run"] = "private-sentinel"
     next(item for item in app.button if item.label == "Public Demo Mode").click().run()
     assert "live_run" not in app.session_state
-    assert not any(item.value == "Authorized workspace" for item in app.title)
+    assert any(item.key == "market_nav" for item in app.radio)
     assert "_signal_auth_session" in app.session_state
     next(item for item in app.button if item.label == "Sign out").click().run()
     assert "_signal_auth_session" not in app.session_state
@@ -194,6 +229,7 @@ def test_hosted_authorized_ui_can_return_to_demo(monkeypatch):
 
 def test_password_login_ui_does_not_retain_submitted_password(monkeypatch):
     import streamlit as st
+    from components import live_market
 
     class AttemptStore(MemoryAttemptStore):
         def __init__(self, _database_url):
@@ -201,6 +237,7 @@ def test_password_login_ui_does_not_retain_submitted_password(monkeypatch):
 
     monkeypatch.setattr(st, "secrets", {"signal_cloud": CONFIG, "signal_auth": AUTH_CONFIG})
     monkeypatch.setattr("live_data.auth.LoginAttemptStore", AttemptStore)
+    monkeypatch.setattr(live_market, "market_page", lambda *_, **__: st.title("Authorized workspace"))
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py").run()
     assert not app.exception
     app.text_input(key="_signal_login_username").set_value("stakeholder")
@@ -208,7 +245,8 @@ def test_password_login_ui_does_not_retain_submitted_password(monkeypatch):
     next(item for item in app.button if item.label == "Sign in").click().run()
     assert not app.exception
     assert "_signal_login_password" not in app.session_state
-    assert any(item.label == "Live Market Intelligence Mode" for item in app.button)
+    assert any(item.value == "Authorized workspace" for item in app.title)
+    assert not any(item.label == "Live Market Intelligence Mode" for item in app.button)
 
 
 @pytest.mark.skipif(not os.getenv("SIGNAL_TEST_POSTGRES_DSN"), reason="Isolated PostgreSQL integration is opt-in")

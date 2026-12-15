@@ -420,6 +420,7 @@ def test_hosted_entrypoint_forces_public_demo_and_strips_keys(monkeypatch):
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py").run()
     assert not app.exception
     assert not any(button.label == "Import your data" for button in app.button)
+    app.selectbox(key="workspace_mode").set_value("CSV/Excel Audit").run()
     next(button for button in app.button if button.label == "Try a sample audit").click().run()
     assert len(app.session_state["work"].investigation.findings) == 17
     app.radio(key="page").set_value("New Investigation").run()

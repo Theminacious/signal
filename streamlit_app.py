@@ -37,7 +37,7 @@ if auth_session and not authenticated:
     st.session_state.clear()
     auth_session = None
 previous = st.session_state.get("_signal_live_owner")
-requested = st.session_state.get("_signal_live_requested", False)
+requested = st.session_state.get("_signal_live_requested", True)
 access = authenticated if requested else None
 if previous and (not access or previous != access.owner):
     st.session_state.clear()
@@ -88,7 +88,7 @@ with st.sidebar:
                 st.session_state["_signal_auth_clear_form"] = True
             st.rerun()
     else:
-        st.caption("Public Demo Mode · live access disabled until Meta approval and security review")
+        st.caption("Market preview · live access remains closed pending approval and security review")
 
 with hosted_render(config, access):
     runpy.run_path(str(Path(__file__).with_name("app.py")), run_name="__main__",

@@ -350,12 +350,12 @@ def _apply_preset():
     _remember_field("competitors")
 
 
-def _setup(prefs):
+def _setup(prefs, *, allow_live=True):
     with st.container(key="market_setup"):
-        _setup_controls(prefs)
+        _setup_controls(prefs, allow_live=allow_live)
 
 
-def _setup_controls(prefs):
+def _setup_controls(prefs, *, allow_live=True):
     st.markdown("#### 1. Add your brand")
     primary = st.text_input(
         "Your brand’s Instagram profile URL", placeholder="https://www.instagram.com/infinixindia/",
@@ -363,7 +363,7 @@ def _setup_controls(prefs):
         on_change=_remember_field, args=("primary",),
     )
     verified = st.session_state.get("profile_verified")
-    if st.button("Verify Instagram account"):
+    if st.button("Verify Instagram account", disabled=not allow_live):
         st.session_state.pop("profile_verified", None)
         verified = None
         try:
@@ -407,8 +407,10 @@ def _setup_controls(prefs):
         retain = st.checkbox("Save authorized snapshots to Market History", value=_draft_default("retain", prefs.retain),
                              key="setup_retain", on_change=_remember_field, args=("retain",))
     left, right = st.columns([1, 2])
-    analyze_now = left.button("Analyze my market", type="primary")
-    save_only = right.button("Save workspace preferences")
+    analyze_now = left.button("Analyze my market", type="primary", disabled=not allow_live)
+    save_only = right.button("Save workspace preferences", disabled=not allow_live)
+    if not allow_live:
+        st.info("Live collection and PostgreSQL persistence require stakeholder sign-in and the required release approvals.")
     if analyze_now or save_only:
         try:
             validated = Preferences.verified(primary, competitors.splitlines(), period, limit, retain,
@@ -541,10 +543,13 @@ def _competitors(run, posts, table, strategy, labels, colors):
         strategy_profiles(strategy, table, names=selected)
 
 
-def _settings(prefs):
+def _settings(prefs, *, allow_live=True):
     heading("Settings and help", "Manage your watchlist and share feedback about the pilot.")
     with st.expander("Workspace configuration", expanded=True):
-        _setup(prefs)
+        _setup(prefs, allow_live=allow_live)
+    if not allow_live:
+        st.info("Sign in and complete the required release approvals to access live settings.")
+        return
     if is_hosted():
         with st.expander("Meta connection status"):
             try:
@@ -583,16 +588,23 @@ def _open_settings():
     st.session_state["market_nav"] = None
 
 
-def market_page(ai_factory=None):
+def market_page(ai_factory=None, *, allow_live=True):
     styles()
     if st.session_state.pop("market_return_to_pulse", False):
         _show_market_page("Market Pulse")
     if "market_prefs" not in st.session_state:
-        try:
-            st.session_state["market_prefs"] = _store().load()
-        except (OSError, sqlite3.Error, ValueError, ProviderError):
+        if not allow_live:
             st.session_state["market_prefs"] = Preferences()
-            st.warning("Saved configuration could not be loaded.")
+        else:
+            try:
+                st.session_state["market_prefs"] = _store().load()
+            except (OSError, sqlite3.Error, ValueError, ProviderError):
+                st.session_state["market_prefs"] = Preferences()
+                st.warning("Saved configuration could not be loaded.")
+    if not allow_live:
+        st.session_state.pop("live_run", None)
+        st.session_state.pop("live_recent", None)
+        st.session_state.pop("market_archived", None)
     prefs = st.session_state["market_prefs"]
     run = st.session_state.get("live_run")
     with st.sidebar:
@@ -612,12 +624,15 @@ def market_page(ai_factory=None):
         if notice := st.session_state.pop("pilot_notice", None):
             st.warning(notice)
         if page == "Settings and help":
-            _settings(prefs)
+            _settings(prefs, allow_live=allow_live)
             return
         if not run or not run.snapshots:
             if page == "Market History":
                 heading("Market History", "Open an authorized snapshot from an earlier collection.")
-                _saved_collection()
+                if allow_live:
+                    _saved_collection()
+                else:
+                    st.info("Stakeholder sign-in and release approval are required to access saved history.")
                 st.button("Go to market setup", on_click=_show_market_page, args=("Market Pulse",))
                 return
             if page != "Market Pulse":
@@ -625,7 +640,7 @@ def market_page(ai_factory=None):
                 st.button("Go to market setup", type="primary", on_click=_show_market_page, args=("Market Pulse",))
                 return
             heading("Set up your market", "Add Instagram brands, choose a date range and get your first market briefing.")
-            _setup(prefs)
+            _setup(prefs, allow_live=allow_live)
             return
 
         frames, posts, strategy, seconds = analysis_for_run(run)
