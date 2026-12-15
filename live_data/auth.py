@@ -106,10 +106,10 @@ def auth_ready(cloud_config, auth_config):
         return False
     if auth_config.get("enabled") is not True:
         return False
-    if not all(cloud_config.get(flag) is True for flag in ("enabled", "meta_approved", "security_verified")):
+    if cloud_config.get("enabled") is not True:
         return False
-    required_cloud = ("database_url", "meta_system_user_token", "meta_ig_user_id", "health_profile_url")
-    if not all(isinstance(cloud_config.get(key), str) and cloud_config[key] for key in required_cloud):
+    database_url = cloud_config.get("database_url")
+    if not isinstance(database_url, str) or not database_url.startswith(("postgresql://", "postgres://")):
         return False
     max_attempts = auth_config.get("max_login_attempts", 5)
     window = auth_config.get("login_window_seconds", 900)

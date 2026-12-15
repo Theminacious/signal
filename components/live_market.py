@@ -21,7 +21,7 @@ from components.market_strategy import (
 from core.exports import csv_bytes
 from live_data import ProviderError, Selection, username_from_url
 from live_data.config import configured_provider
-from live_data.hosted import hosted_access, is_hosted
+from live_data.hosted import hosted_access, is_hosted, meta_configuration_status
 from live_data.history import delete_runs, read_runs, restore_run, save_run
 from live_data.market import (
     benchmark, collect_market, engagement_patterns,
@@ -350,12 +350,16 @@ def _apply_preset():
     _remember_field("competitors")
 
 
-def _setup(prefs, *, allow_live=True):
+def _setup(prefs, *, allow_live=True, allow_storage=None):
+    if allow_storage is None:
+        allow_storage = allow_live
     with st.container(key="market_setup"):
-        _setup_controls(prefs, allow_live=allow_live)
+        _setup_controls(prefs, allow_live=allow_live, allow_storage=allow_storage)
 
 
-def _setup_controls(prefs, *, allow_live=True):
+def _setup_controls(prefs, *, allow_live=True, allow_storage=None):
+    if allow_storage is None:
+        allow_storage = allow_live
     st.markdown("#### 1. Add your brand")
     primary = st.text_input(
         "Your brand’s Instagram profile URL", placeholder="https://www.instagram.com/infinixindia/",
@@ -408,9 +412,11 @@ def _setup_controls(prefs, *, allow_live=True):
                              key="setup_retain", on_change=_remember_field, args=("retain",))
     left, right = st.columns([1, 2])
     analyze_now = left.button("Analyze my market", type="primary", disabled=not allow_live)
-    save_only = right.button("Save workspace preferences", disabled=not allow_live)
-    if not allow_live:
-        st.info("Live collection and PostgreSQL persistence require stakeholder sign-in and the required release approvals.")
+    save_only = right.button("Save workspace preferences", disabled=not allow_storage)
+    if not allow_storage:
+        st.info("Stakeholder sign-in and hosted PostgreSQL access are required to save workspace preferences.")
+    elif not allow_live:
+        st.info("Neon persistence is available for acceptance testing. Meta collection remains disabled pending approval and security verification.")
     if analyze_now or save_only:
         try:
             validated = Preferences.verified(primary, competitors.splitlines(), period, limit, retain,
@@ -543,14 +549,20 @@ def _competitors(run, posts, table, strategy, labels, colors):
         strategy_profiles(strategy, table, names=selected)
 
 
-def _settings(prefs, *, allow_live=True):
+def _settings(prefs, *, allow_live=True, allow_storage=None):
+    if allow_storage is None:
+        allow_storage = allow_live
     heading("Settings and help", "Manage your watchlist and share feedback about the pilot.")
     with st.expander("Workspace configuration", expanded=True):
-        _setup(prefs, allow_live=allow_live)
-    if not allow_live:
-        st.info("Sign in and complete the required release approvals to access live settings.")
-        return
-    if is_hosted():
+        _setup(prefs, allow_live=allow_live, allow_storage=allow_storage)
+    if is_hosted() and allow_storage:
+        with st.expander("Meta credential configuration", expanded=False):
+            config, _ = hosted_access()
+            status = meta_configuration_status(config)
+            for label, configured in status.items():
+                st.write(f"{label}: {'configured' if configured else 'missing or malformed'}")
+            st.caption("Presence and format only. Secret values are never displayed, and this check sends no Meta request.")
+    if is_hosted() and allow_live:
         with st.expander("Meta connection status"):
             try:
                 store = _store()
@@ -565,6 +577,11 @@ def _settings(prefs, *, allow_live=True):
                     st.caption("No hosted Meta request has been recorded for this credential.")
             except (ProviderError, PermissionError, ValueError) as error:
                 st.warning(str(error))
+    elif is_hosted() and allow_storage:
+        st.info("Meta collection and credential probes remain disabled until approval and security verification are complete.")
+    if not allow_storage:
+        st.info("Stakeholder sign-in and hosted PostgreSQL access are required for private settings and persistence.")
+        return
     with st.form("feedback-form"):
         st.subheader("Stakeholder feedback")
         topic = st.selectbox("What would you like to rate?", FEEDBACK_TOPICS)
@@ -588,12 +605,14 @@ def _open_settings():
     st.session_state["market_nav"] = None
 
 
-def market_page(ai_factory=None, *, allow_live=True):
+def market_page(ai_factory=None, *, allow_live=True, allow_storage=None):
+    if allow_storage is None:
+        allow_storage = allow_live
     styles()
     if st.session_state.pop("market_return_to_pulse", False):
         _show_market_page("Market Pulse")
     if "market_prefs" not in st.session_state:
-        if not allow_live:
+        if not allow_storage:
             st.session_state["market_prefs"] = Preferences()
         else:
             try:
@@ -624,15 +643,15 @@ def market_page(ai_factory=None, *, allow_live=True):
         if notice := st.session_state.pop("pilot_notice", None):
             st.warning(notice)
         if page == "Settings and help":
-            _settings(prefs, allow_live=allow_live)
+            _settings(prefs, allow_live=allow_live, allow_storage=allow_storage)
             return
         if not run or not run.snapshots:
             if page == "Market History":
                 heading("Market History", "Open an authorized snapshot from an earlier collection.")
-                if allow_live:
+                if allow_storage:
                     _saved_collection()
                 else:
-                    st.info("Stakeholder sign-in and release approval are required to access saved history.")
+                    st.info("Stakeholder sign-in and hosted PostgreSQL access are required to access saved history.")
                 st.button("Go to market setup", on_click=_show_market_page, args=("Market Pulse",))
                 return
             if page != "Market Pulse":
@@ -640,7 +659,7 @@ def market_page(ai_factory=None, *, allow_live=True):
                 st.button("Go to market setup", type="primary", on_click=_show_market_page, args=("Market Pulse",))
                 return
             heading("Set up your market", "Add Instagram brands, choose a date range and get your first market briefing.")
-            _setup(prefs, allow_live=allow_live)
+            _setup(prefs, allow_live=allow_live, allow_storage=allow_storage)
             return
 
         frames, posts, strategy, seconds = analysis_for_run(run)

@@ -14,7 +14,10 @@ from live_data.auth import (
 )
 from live_data.cloud_store import CloudStore
 from live_data.config import configured_provider
-from live_data.hosted import HostedAccess, hosted_render, is_hosted
+from live_data.hosted import (
+    HostedAccess, hosted_database_enabled, hosted_meta_enabled, hosted_render,
+    is_hosted, meta_configuration_status,
+)
 from live_data.history import read_runs
 from live_data.workspace import Preferences, workspace_store
 
@@ -22,7 +25,7 @@ CONFIG = {
     "enabled": True, "meta_approved": True, "security_verified": True,
     "database_url": "postgresql://placeholder.invalid/signal",
     "meta_system_user_token": "dummy-secret", "meta_ig_user_id": "123",
-    "health_profile_url": "https://www.instagram.com/samsungindia/",
+    "health_profile_url": "https://www.instagram.com/samsungindia/", "meta_api_version": "v27.0",
 }
 PASSWORD = "a-long-test-password"
 AUTH_CONFIG = {
@@ -48,10 +51,33 @@ class MemoryAttemptStore:
         self.attempts.pop(username, None)
 
 
-@pytest.mark.parametrize("flag", ["enabled", "meta_approved", "security_verified"])
-def test_live_requires_every_release_gate(flag):
-    assert not auth_ready({**CONFIG, flag: False}, AUTH_CONFIG)
-    assert not auth_ready({**CONFIG, flag: "true"}, AUTH_CONFIG)
+def test_password_auth_requires_postgres_but_not_meta_approval():
+    pending_meta = {
+        **CONFIG, "meta_approved": False, "security_verified": False,
+        "meta_system_user_token": "", "meta_ig_user_id": "",
+    }
+    assert auth_ready(pending_meta, AUTH_CONFIG)
+    assert not auth_ready({**pending_meta, "enabled": False}, AUTH_CONFIG)
+    assert not auth_ready({**pending_meta, "database_url": ""}, AUTH_CONFIG)
+
+
+@pytest.mark.parametrize("flag", ["meta_approved", "security_verified"])
+def test_meta_access_remains_closed_until_each_release_gate_is_approved(flag):
+    access = HostedAccess("stakeholder", time() + 180)
+    with hosted_render({**CONFIG, flag: False}, access):
+        assert hosted_database_enabled()
+        assert not hosted_meta_enabled()
+        with pytest.raises(PermissionError, match="release checks"):
+            configured_provider()
+    with hosted_render(CONFIG, access):
+        assert hosted_meta_enabled()
+
+
+def test_meta_configuration_status_reports_presence_without_secret_values():
+    status = meta_configuration_status(CONFIG)
+    assert all(status.values())
+    assert "dummy-secret" not in repr(status)
+    assert not all(meta_configuration_status({**CONFIG, "meta_system_user_token": "<placeholder>"}).values())
 
 
 def test_community_cloud_template_uses_password_auth_with_gates_closed():
@@ -89,17 +115,29 @@ def test_login_fails_closed_when_durable_throttling_is_unavailable():
 
 def test_password_sessions_have_stable_owners_and_revoke_on_expiry_or_config_change():
     store = MemoryAttemptStore()
-    session = authenticate_password(CONFIG, AUTH_CONFIG, " StakeHolder ", PASSWORD, store, now=1000)
+    pending_meta = {
+        **CONFIG, "meta_approved": False, "security_verified": False,
+        "meta_system_user_token": "", "meta_ig_user_id": "",
+    }
+    session = authenticate_password(pending_meta, AUTH_CONFIG, " StakeHolder ", PASSWORD, store, now=1000)
     encoded = asdict_session(session)
-    assert authorized_session(CONFIG, AUTH_CONFIG, encoded, now=1001).owner == session.owner
-    assert authorized_session(CONFIG, AUTH_CONFIG, encoded, now=1001).owner.startswith("stakeholder-")
-    assert authorized_session(CONFIG, AUTH_CONFIG, encoded, now=1000 + AUTH_CONFIG["session_ttl_seconds"]) is None
-    assert authorized_session(CONFIG, {**AUTH_CONFIG, "auth_revision": "rotated-revision"}, encoded, now=1001) is None
+    assert authorized_session(pending_meta, AUTH_CONFIG, encoded, now=1001).owner == session.owner
+    assert authorized_session(pending_meta, AUTH_CONFIG, encoded, now=1001).owner.startswith("stakeholder-")
+    assert authorized_session(
+        pending_meta, AUTH_CONFIG, encoded, now=1000 + AUTH_CONFIG["session_ttl_seconds"]
+    ) is None
+    assert authorized_session(
+        pending_meta, {**AUTH_CONFIG, "auth_revision": "rotated-revision"}, encoded, now=1001
+    ) is None
     changed_hashes = {"stakeholder": password_hash("another-long-test-password")}
-    assert authorized_session(CONFIG, {**AUTH_CONFIG, "password_hashes": changed_hashes}, encoded, now=1001) is None
-    assert authorized_session({**CONFIG, "enabled": False}, AUTH_CONFIG, encoded, now=1001) is None
-    rotated = authenticate_password(CONFIG, {**AUTH_CONFIG, "password_hashes": changed_hashes}, "stakeholder",
-                                    "another-long-test-password", MemoryAttemptStore(), now=1002)
+    assert authorized_session(
+        pending_meta, {**AUTH_CONFIG, "password_hashes": changed_hashes}, encoded, now=1001
+    ) is None
+    assert authorized_session({**pending_meta, "enabled": False}, AUTH_CONFIG, encoded, now=1001) is None
+    rotated = authenticate_password(
+        pending_meta, {**AUTH_CONFIG, "password_hashes": changed_hashes}, "stakeholder",
+        "another-long-test-password", MemoryAttemptStore(), now=1002,
+    )
     assert rotated.owner == session.owner
 
 
@@ -227,6 +265,63 @@ def test_hosted_authorized_ui_defaults_to_market_and_can_return_to_demo(monkeypa
     assert any(item.label == "Sign in" for item in app.button)
 
 
+def test_authenticated_neon_acceptance_ui_works_while_meta_is_gated(monkeypatch):
+    import streamlit as st
+    from components import live_market
+    from live_data.workspace import Preferences
+
+    config = {
+        **CONFIG, "meta_approved": False, "security_verified": False,
+        "meta_system_user_token": "", "meta_ig_user_id": "",
+    }
+    session = authenticate_password(config, AUTH_CONFIG, "stakeholder", PASSWORD, MemoryAttemptStore())
+    saved = {}
+
+    class Store:
+        def load(self):
+            return Preferences()
+
+        def save(self, preferences):
+            saved["preferences"] = preferences
+
+        def read_runs(self):
+            return []
+
+        def feedback(self, topic, rating):
+            saved["feedback"] = (topic, rating)
+
+    monkeypatch.setattr(st, "secrets", {"signal_cloud": config, "signal_auth": AUTH_CONFIG})
+    monkeypatch.setattr(live_market, "_store", Store)
+    monkeypatch.setattr(
+        "live_data.config.MetaBusinessDiscovery",
+        lambda *_args, **_kwargs: pytest.fail("Meta provider must not be constructed in acceptance mode"),
+    )
+    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py")
+    app.session_state["_signal_auth_session"] = asdict_session(session)
+    app.run()
+    assert not app.exception
+    assert any(item.label == "Save workspace preferences" and not item.proto.disabled for item in app.button)
+    assert any(item.label == "Analyze my market" and item.proto.disabled for item in app.button)
+    assert any(item.label == "Verify Instagram account" and item.proto.disabled for item in app.button)
+
+    app.text_input(key="setup_primary").set_value("https://www.instagram.com/examplebrand/")
+    next(item for item in app.button if item.label == "Save workspace preferences").click().run()
+    assert not app.exception
+    assert saved["preferences"].primary == "https://www.instagram.com/examplebrand/"
+
+    next(item for item in app.button if item.label == "Settings and help").click().run()
+    assert not app.exception
+    assert any("Presence and format only" in item.value for item in app.caption)
+    next(item for item in app.button if item.label == "Save feedback").click().run()
+    assert not app.exception
+    assert saved["feedback"][1] == "Helpful"
+    assert not any(item.label == "Check Business Discovery access" for item in app.button)
+
+    next(item for item in app.button if item.label == "Sign out").click().run()
+    assert "_signal_auth_session" not in app.session_state
+    assert any(item.label == "Sign in" for item in app.button)
+
+
 def test_password_login_ui_does_not_retain_submitted_password(monkeypatch):
     import streamlit as st
     from components import live_market
@@ -257,8 +352,10 @@ def test_database_transactions_and_failure_closed(monkeypatch):
 
     config = dict(CONFIG, database_url=os.environ["SIGNAL_TEST_POSTGRES_DSN"],
                   meta_system_user_token=f"integration-{uuid4().hex}")
-    alice = CloudStore(config, HostedAccess("alice", time() + 180))
-    bob = CloudStore(config, HostedAccess("bob", time() + 180))
+    alice_owner = f"alice-{uuid4().hex}"
+    bob_owner = f"bob-{uuid4().hex}"
+    alice = CloudStore(config, HostedAccess(alice_owner, time() + 180))
+    bob = CloudStore(config, HostedAccess(bob_owner, time() + 180))
     limiter = LoginAttemptStore(config["database_url"])
     principal = f"auth-test-{uuid4().hex}"
     assert all(limiter.allow_attempt(principal, 3, 900) for _ in range(3))
@@ -274,11 +371,11 @@ def test_database_transactions_and_failure_closed(monkeypatch):
     preferences = Preferences(primary=URL + "infinixindia/")
     alice.save(preferences)
     assert bob.load() == Preferences()
-    assert CloudStore(config, HostedAccess("alice", time() + 180)).load() == preferences
+    assert CloudStore(config, HostedAccess(alice_owner, time() + 180)).load() == preferences
     run = collect_market(LocalProvider(), [URL + "infinixindia"], Selection())
     alice.save_run(run)
     assert len(alice.read_runs()) == 1 and not bob.read_runs()
-    assert len(CloudStore(config, HostedAccess("alice", time() + 180)).read_runs()) == 1
+    assert len(CloudStore(config, HostedAccess(alice_owner, time() + 180)).read_runs()) == 1
     bob.delete_runs()
     assert len(alice.read_runs()) == 1
     with alice._transaction() as db:
@@ -312,7 +409,81 @@ def test_database_transactions_and_failure_closed(monkeypatch):
     alice.delete_runs()
     assert not alice.read_runs()
     with pytest.raises(ProviderError, match="expired"):
-        CloudStore(config, HostedAccess("alice", time() - 1)).reserve_request()
+        CloudStore(config, HostedAccess(alice_owner, time() - 1)).reserve_request()
+    with alice._transaction() as db:
+        db.execute("DELETE FROM signal_cloud.preferences WHERE owner IN (%s, %s)", (alice_owner, bob_owner))
+        db.execute("DELETE FROM signal_cloud.events WHERE owner IN (%s, %s)", (alice_owner, bob_owner))
+        db.execute("DELETE FROM signal_cloud.credential_health WHERE fingerprint = %s",
+                   (alice._fingerprint,))
+
+
+@pytest.mark.skipif(not os.getenv("SIGNAL_TEST_POSTGRES_DSN"), reason="Isolated PostgreSQL integration is opt-in")
+def test_neon_persistence_auth_revocation_and_throttling_without_meta_requests():
+    import hashlib
+    import hmac
+
+    dsn = os.environ["SIGNAL_TEST_POSTGRES_DSN"]
+    username = f"acceptance-{uuid4().hex}"
+    password = "integration-acceptance-password"
+    config = {
+        **CONFIG, "database_url": dsn, "meta_approved": False, "security_verified": False,
+        "meta_system_user_token": "", "meta_ig_user_id": "",
+    }
+    auth_config = {
+        **AUTH_CONFIG,
+        "auth_revision": f"revision-{uuid4().hex}",
+        "rate_limit_key": uuid4().hex + uuid4().hex,
+        "password_hashes": {username: password_hash(password)},
+        "max_login_attempts": 2,
+    }
+    limiter = LoginAttemptStore(dsn)
+    throttle_key = hmac.new(
+        auth_config["rate_limit_key"].encode(), username.encode(), hashlib.sha256
+    ).hexdigest()
+    session = None
+    owner = None
+    try:
+        assert auth_ready(config, auth_config)
+        assert authenticate_password(config, auth_config, username, "incorrect-password", limiter) is None
+        assert authenticate_password(config, auth_config, username, "incorrect-password", limiter) is None
+        assert authenticate_password(config, auth_config, username, password, limiter) is None
+        limiter.clear_attempts(throttle_key)
+        session = authenticate_password(config, auth_config, username, password, limiter)
+        assert session is not None
+        encoded = asdict_session(session)
+        access = authorized_session(config, auth_config, encoded)
+        assert access is not None
+        owner = access.owner
+
+        with hosted_render(config, access):
+            assert hosted_database_enabled()
+            assert not hosted_meta_enabled()
+            with pytest.raises(PermissionError, match="release checks"):
+                configured_provider()
+
+        store = CloudStore(config, access)
+        preferences = Preferences(primary="https://www.instagram.com/examplebrand/")
+        store.save(preferences)
+        assert CloudStore(config, HostedAccess(owner, time() + 180)).load() == preferences
+        other = CloudStore(config, HostedAccess(f"other-{uuid4().hex}", time() + 180))
+        assert other.load() == Preferences()
+        store.feedback("Usefulness of findings", "Helpful")
+        with store._transaction() as db:
+            assert db.execute(
+                "SELECT count(*) FROM signal_cloud.events WHERE owner = %s AND kind = 'feedback'",
+                (owner,),
+            ).fetchone()[0] == 1
+
+        revoked = {**auth_config, "auth_revision": f"revoked-{uuid4().hex}"}
+        assert authorized_session(config, revoked, encoded) is None
+    finally:
+        limiter.clear_attempts(throttle_key)
+        if owner:
+            store = CloudStore(config, HostedAccess(owner, time() + 180))
+            with store._transaction() as db:
+                db.execute("DELETE FROM signal_cloud.preferences WHERE owner = %s", (owner,))
+                db.execute("DELETE FROM signal_cloud.runs WHERE owner = %s", (owner,))
+                db.execute("DELETE FROM signal_cloud.events WHERE owner = %s", (owner,))
 
 
 def test_credential_failure_recording_redacts_provider_message():
@@ -351,19 +522,20 @@ def test_authorized_dashboard_with_tls_database_and_stubbed_meta(monkeypatch):
         **CONFIG, "meta_system_user_token": "dashboard-fixture",
         "database_url": os.environ["SIGNAL_TEST_POSTGRES_DSN"],
     }
+    username = f"dashboard-{uuid4().hex}"
     auth_config = {
         **AUTH_CONFIG,
-        "password_hashes": {"stakeholder": password_hash("dashboard-test-password")},
+        "password_hashes": {username: password_hash("dashboard-test-password")},
     }
     session = authenticate_password(
-        config, auth_config, "stakeholder", "dashboard-test-password", MemoryAttemptStore()
+        config, auth_config, username, "dashboard-test-password", MemoryAttemptStore()
     )
     monkeypatch.setattr(st, "secrets", {"signal_cloud": config, "signal_auth": auth_config})
     monkeypatch.setattr("live_data.meta.build_opener", lambda *_: FixtureGraph())
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py").run(timeout=30)
     app.session_state["_signal_auth_session"] = asdict_session(session)
     app.run(timeout=30)
-    next(item for item in app.button if item.label == "Live Market Intelligence Mode").click().run(timeout=30)
+    assert any(item.label == "Public Demo Mode" for item in app.button)
     app.text_input(key="setup_primary").set_value("https://www.instagram.com/infinixindia/")
     next(item for item in app.button if item.label == "Analyze my market").click().run(timeout=30)
     assert not app.exception
@@ -375,3 +547,10 @@ def test_authorized_dashboard_with_tls_database_and_stubbed_meta(monkeypatch):
     assert not app.exception
     assert "live_run" not in app.session_state
     assert not any(item.label == "Detailed intelligence PDF" for item in app.button)
+    access = authorized_session(config, auth_config, asdict_session(session))
+    with CloudStore(config, access)._transaction() as db:
+        db.execute("DELETE FROM signal_cloud.preferences WHERE owner = %s", (access.owner,))
+        db.execute("DELETE FROM signal_cloud.runs WHERE owner = %s", (access.owner,))
+        db.execute("DELETE FROM signal_cloud.events WHERE owner = %s", (access.owner,))
+        db.execute("DELETE FROM signal_cloud.credential_health WHERE fingerprint = %s",
+                   (CloudStore(config, access)._fingerprint,))

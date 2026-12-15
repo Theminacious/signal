@@ -22,7 +22,7 @@ from core.schema import prepare
 from core.scope import METRICS
 from core.workspace import executive_summary, run_audit
 from live_data.workspace import pilot_enabled
-from live_data.hosted import is_hosted
+from live_data.hosted import hosted_database_enabled, hosted_meta_enabled, is_hosted
 from samples.generate_demo_data import FILES, FOLDER
 
 st.set_page_config(page_title="SIGNAL · Market intelligence", layout="wide", initial_sidebar_state="auto")
@@ -59,7 +59,12 @@ NAV_LABELS = {
     "Data Workspace": "Manage Data",
     "Settings": "Settings",
 }
-LIVE_ENABLED = not PUBLIC_DEMO and (is_hosted() or os.getenv("SIGNAL_PRIVATE_LIVE") == "1")
+if is_hosted():
+    STORAGE_ENABLED = not PUBLIC_DEMO and hosted_database_enabled()
+    LIVE_ENABLED = not PUBLIC_DEMO and hosted_meta_enabled()
+else:
+    LIVE_ENABLED = not PUBLIC_DEMO and os.getenv("SIGNAL_PRIVATE_LIVE") == "1"
+    STORAGE_ENABLED = LIVE_ENABLED
 if not is_hosted() and not PUBLIC_DEMO and pilot_enabled():
     from components.pilot import require_pilot_access
 
@@ -322,7 +327,8 @@ if workspace == "Market Intelligence":
     from components.live_market import market_page
 
     ai_key, _, ai_sdk = ai_context()
-    market_page(optional_ai if ai_key and ai_sdk else None, allow_live=LIVE_ENABLED)
+    market_page(optional_ai if ai_key and ai_sdk else None, allow_live=LIVE_ENABLED,
+                allow_storage=STORAGE_ENABLED)
     st.stop()
 
 if pending := state.pop("pending_page", None):

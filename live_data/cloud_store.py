@@ -21,7 +21,8 @@ _DAILY_CAP = 192
 class CloudStore:
     def __init__(self, config, access):
         self._dsn = config["database_url"]
-        self._fingerprint = hashlib.sha256(config["meta_system_user_token"].encode()).hexdigest()
+        token = config.get("meta_system_user_token", "")
+        self._fingerprint = hashlib.sha256(token.encode() if isinstance(token, str) else b"").hexdigest()
         self._access = access
 
     @contextmanager
@@ -133,4 +134,6 @@ class CloudStore:
 
 
 def hosted_store():
-    return CloudStore(*hosted_access())
+    from live_data.hosted import hosted_database_access
+
+    return CloudStore(*hosted_database_access())

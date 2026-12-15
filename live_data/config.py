@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from live_data.hosted import hosted_access, is_hosted
+from live_data.hosted import hosted_meta_access, is_hosted
 from live_data.meta import MetaBusinessDiscovery
 from live_data.workspace import pilot_enabled, workspace_store
 
@@ -14,7 +14,7 @@ def configured_provider(*, batch=False):
     if is_hosted():
         from live_data.cloud_store import CloudStore
 
-        config, access = hosted_access()
+        config, access = hosted_meta_access()
         store = CloudStore(config, access)
         return MetaBusinessDiscovery(
             config["meta_system_user_token"], config["meta_ig_user_id"],
