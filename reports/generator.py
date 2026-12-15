@@ -1,5 +1,6 @@
 """Build editable report sections, then export the same report to Markdown or PDF."""
 
+import re
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -56,6 +57,7 @@ class Report:
     title: str
     synthetic: bool
     sections: list[Section] = field(default_factory=list)
+    market: bool = False
 
 
 def _format_cell(value):
@@ -308,8 +310,13 @@ def to_pdf(report, edits=None, selected=None):
     table_heading = ParagraphStyle("table-heading", parent=small, fontName="SignalBold", textColor=colors.white)
     caption = ParagraphStyle("caption", parent=eyebrow, fontSize=8, spaceBefore=5, spaceAfter=5)
 
+    instagram = re.compile(r"https://(?:www\.)?instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_-]+/?")
+
     def para(text, style):
-        return Paragraph(escape(text).replace("\n", "<br/>"), style)
+        markup = escape(text)
+        if report.market:
+            markup = instagram.sub(lambda match: f'<link href="{match[0]}" color="#206F57">{match[0]}</link>', markup)
+        return Paragraph(markup.replace("\n", "<br/>"), style)
 
     def draw_table(table):
         cells = [[para(value, table_heading) for value in table.headers]]
@@ -331,12 +338,13 @@ def to_pdf(report, edits=None, selected=None):
         return element
 
     def draw_chart(chart):
-        drawing = Drawing(document.width - 10, 80)
-        drawing.add(Rect(0, 2, document.width - 12, 76, rx=5, ry=5, fillColor=PALE, strokeColor=BORDER))
-        drawing.add(String(12, 62, chart.title, fontName="SignalBold", fontSize=8, fillColor=ACCENT))
-        maximum = max(value for _, value in chart.values)
+        height_total = max(80, 38 + 23 * len(chart.values))
+        drawing = Drawing(document.width - 10, height_total)
+        drawing.add(Rect(0, 2, document.width - 12, height_total - 4, rx=5, ry=5, fillColor=PALE, strokeColor=BORDER))
+        drawing.add(String(12, height_total - 18, chart.title, fontName="SignalBold", fontSize=8, fillColor=ACCENT))
+        maximum = max(value for _, value in chart.values) or 1
         for index, (label, value) in enumerate(chart.values):
-            height = 39 - index * 23
+            height = height_total - 41 - index * 23
             length = (document.width - 242) * value / maximum
             drawing.add(String(12, height, label, fontName="Signal", fontSize=7.5, fillColor=INK))
             if length > 0:
@@ -346,8 +354,9 @@ def to_pdf(report, edits=None, selected=None):
                                fontSize=7.5, fillColor=INK))
         return drawing
 
+    workspace = "MARKET INTELLIGENCE" if report.market else "AUDIT WORKSPACE"
     story = [
-        para("SIGNAL  /  SYNTHETIC DEMONSTRATION" if report.synthetic else "SIGNAL  /  AUDIT WORKSPACE", eyebrow),
+        para("SIGNAL  /  SYNTHETIC DEMONSTRATION" if report.synthetic else f"SIGNAL  /  {workspace}", eyebrow),
         para(report.title, title),
     ]
     for section in report.sections:
@@ -380,7 +389,7 @@ def to_pdf(report, edits=None, selected=None):
         canvas.line(doc.leftMargin, 37, width - doc.rightMargin, 37)
         canvas.setFont("Signal", 7.5)
         canvas.setFillColor(MUTED)
-        canvas.drawString(doc.leftMargin, 24, "SIGNAL  /  Executive audit")
+        canvas.drawString(doc.leftMargin, 24, "SIGNAL  /  Market intelligence" if report.market else "SIGNAL  /  Executive audit")
         canvas.drawRightString(width - doc.rightMargin, 24, f"PAGE {doc.page}")
         canvas.restoreState()
 

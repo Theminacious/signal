@@ -21,12 +21,16 @@ from core.planner import TEMPLATES, gemini_request
 from core.schema import prepare
 from core.scope import METRICS
 from core.workspace import executive_summary, run_audit
+from live_data.workspace import pilot_enabled
+from live_data.hosted import is_hosted
 from samples.generate_demo_data import FILES, FOLDER
 
-st.set_page_config(page_title="SIGNAL · Audit workspace", layout="wide", initial_sidebar_state="auto")
+st.set_page_config(page_title="SIGNAL · Market intelligence", layout="wide", initial_sidebar_state="auto")
 
 
 def _public_demo_enabled():
+    if is_hosted():
+        return _SIGNAL_HOSTED_DEMO
     if os.getenv("SIGNAL_PUBLIC_DEMO") == "1":
         return True
     try:
@@ -36,7 +40,7 @@ def _public_demo_enabled():
 
 
 PUBLIC_DEMO = _public_demo_enabled()
-if not PUBLIC_DEMO:
+if not PUBLIC_DEMO and not is_hosted():
     load_dotenv(Path(__file__).with_name(".env"))
 inject()
 
@@ -55,6 +59,11 @@ NAV_LABELS = {
     "Data Workspace": "Manage Data",
     "Settings": "Settings",
 }
+LIVE_ENABLED = not PUBLIC_DEMO and (is_hosted() or os.getenv("SIGNAL_PRIVATE_LIVE") == "1")
+if not is_hosted() and not PUBLIC_DEMO and pilot_enabled():
+    from components.pilot import require_pilot_access
+
+    require_pilot_access()
 state = st.session_state
 DEFAULTS = {
     "datasets": [], "origin": None, "overrides": {}, "mapping_versions": {}, "upload_version": 0,
@@ -295,11 +304,30 @@ def settings():
         st.text("Exports are generated for the active browser session. Public telemetry is disabled.")
 
 
+with st.sidebar:
+    st.html('<div class="brand-lockup"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
+            '<div><div class="brand-name">SIGNAL</div><div class="brand-descriptor">Market intelligence</div></div></div>')
+    if LIVE_ENABLED:
+        workspace = st.selectbox(
+            "Workspace", ("Market Intelligence", "CSV/Excel Audit"),
+            index=0 if is_hosted() or os.getenv("SIGNAL_MARKET_HOME") == "1" or pilot_enabled() else 1, key="workspace_mode",
+        )
+    else:
+        workspace = "CSV/Excel Audit"
+    if not is_hosted() and not PUBLIC_DEMO and pilot_enabled() and st.button("Sign out"):
+        st.session_state.clear()
+        st.logout()
+
+if workspace == "Market Intelligence":
+    from components.live_market import market_page
+
+    ai_key, _, ai_sdk = ai_context()
+    market_page(optional_ai if ai_key and ai_sdk else None)
+    st.stop()
+
 if pending := state.pop("pending_page", None):
     go(pending)
 with st.sidebar:
-    st.html('<div class="brand-lockup"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
-            '<div><div class="brand-name">SIGNAL</div><div class="brand-descriptor">Audit &amp; intelligence</div></div></div>')
     st.html('<div class="sidebar-label">Workspace</div>')
     destination = st.radio("Workspace navigation", PAGES, key="page", format_func=NAV_LABELS.get, label_visibility="collapsed")
     st.divider()
@@ -308,7 +336,7 @@ with st.sidebar:
     scope = "Synthetic workspace" if state.origin == "demo" else (
         f"{len(state.datasets)} imported dataset{'s' if len(state.datasets) != 1 else ''}" if state.datasets else "No sources loaded"
     )
-    st.html(f'<div class="sidebar-foot"><i></i><strong>{escape(status)}</strong><br>{escape(scope)}</div>')
+    sidebar_status = st.empty()
 
 renderers = {
     "Overview": overview,
@@ -322,3 +350,4 @@ renderers = {
     "Settings": settings,
 }
 renderers[destination]()
+sidebar_status.html(f'<div class="sidebar-foot"><i></i><strong>{escape(status)}</strong><br>{escape(scope)}</div>')

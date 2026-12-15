@@ -7,3 +7,5 @@ defusedxml>=0.7,<1
 pydantic>=2.11,<3
 reportlab>=4.4,<5
 python-dotenv>=1,<2
+certifi>=2024.7.4,<2027
+psycopg[binary]>=3.2.10,<4

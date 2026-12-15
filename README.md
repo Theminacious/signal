@@ -74,6 +74,8 @@ python -m reports.generate_sample
 
 The demo generator uses a fixed NumPy seed. Uploads are held in Streamlit session memory, and changing the source or a classification invalidates the current audit. Exports (PDF, Markdown, and CSV) are delivered inside the active browser session as client-side Blob downloads via Streamlit's WebSocket component rather than shared `/media/` URLs. A browser refresh that creates a new session, a server restart, or a closed session discards session state. Download the report and supporting records before ending the session.
 
+Enable the private **Live Market Intelligence** workspace with `SIGNAL_PRIVATE_LIVE=1`. Follow the [local setup guide](docs/LIVE_DATA_SETUP.md) to configure the Meta User token and validate access. See the [architecture](docs/LIVE_DATA_ARCHITECTURE.md), [metric definitions](docs/METRIC_DEFINITIONS.md), [feasibility research](docs/LIVE_DATA_FEASIBILITY.md), [privacy and retention](docs/SECURITY_AND_PRIVACY.md), and [deployment readiness](docs/DEPLOYMENT_READINESS.md).
+
 ## Public synthetic demo & Streamlit Community Cloud deployment
 
 **Permanent hosted demonstration:** [https://signal-audit.streamlit.app/](https://signal-audit.streamlit.app/)
@@ -90,4 +92,10 @@ To deploy on **Streamlit Community Cloud**:
    ```
 4. Deploy. Keep unrestricted real-data workspaces local (`python -m streamlit run app.py --server.address 127.0.0.1`).
 
-The PDF uses bundled fonts and is optimized for Latin scripts. Use Markdown for full Unicode export when a script is missing from the PDF font. The local app has no user accounts, live social media connectors, scheduled monitoring, or shared audit history.
+The PDF uses bundled fonts and is optimized for Latin scripts. Use Markdown for full Unicode export when a script is missing from the PDF font. The local private workspace uses an opt-in Instagram connector and local snapshot history. The public synthetic demo is anonymous; the V2.4 hosted live workspace is separately gated behind server-side stakeholder passwords and approval flags. SIGNAL has no scheduled monitoring.
+
+For the private competitive-intelligence walkthrough, see the [stakeholder demonstration guide](docs/STAKEHOLDER_DEMO.md) and [strategy methodology](docs/MARKET_STRATEGY.md).
+
+Start the market-first private workspace with `python -m streamlit run market_app.py --server.address 127.0.0.1`. CSV/Excel audits remain available via the sidebar workspace switcher. See the [private pilot checklist](docs/PRIVATE_PILOT.md) before considering external access.
+
+For the single public Community Cloud app with anonymous demo and gated live mode, see the [V2.4 deployment plan](docs/V24_COMMUNITY_CLOUD.md).
