@@ -73,11 +73,100 @@ def test_meta_access_remains_closed_until_each_release_gate_is_approved(flag):
         assert hosted_meta_enabled()
 
 
+def test_developer_test_mode_uses_user_token_only_for_allowlisted_authenticated_users():
+    config = {
+        **CONFIG,
+        "meta_approved": False,
+        "security_verified": False,
+        "developer_test_mode": True,
+        "developer_test_users": ["developer"],
+        "meta_developer_user_access_token": "facebook-user-access-token",
+    }
+    auth_config = {
+        **AUTH_CONFIG,
+        "password_hashes": {
+            "developer": password_hash("developer-test-password"),
+            "stakeholder": password_hash("stakeholder-test-password"),
+        },
+    }
+    developer_session = authenticate_password(
+        config, auth_config, "developer", "developer-test-password", MemoryAttemptStore()
+    )
+    stakeholder_session = authenticate_password(
+        config, auth_config, "stakeholder", "stakeholder-test-password", MemoryAttemptStore()
+    )
+    developer = authorized_session(config, auth_config, asdict_session(developer_session))
+    stakeholder = authorized_session(config, auth_config, asdict_session(stakeholder_session))
+    assert developer.username == "developer"
+
+    with hosted_render(config, developer):
+        assert hosted_meta_enabled()
+        provider = configured_provider()
+        assert provider._token == "facebook-user-access-token"
+        assert "Developer Facebook User token field populated" in meta_configuration_status(config, developer)
+
+    with hosted_render(config, stakeholder):
+        assert not hosted_meta_enabled()
+        with pytest.raises(PermissionError):
+            configured_provider()
+
+    with hosted_render(config):
+        assert not hosted_meta_enabled()
+        with pytest.raises(PermissionError):
+            configured_provider()
+
+
+def test_production_meta_gates_take_precedence_over_developer_test_settings():
+    config = {
+        **CONFIG,
+        "developer_test_mode": True,
+        "developer_test_users": ["developer"],
+        "meta_developer_user_access_token": "facebook-user-access-token",
+    }
+    developer = HostedAccess("developer-owner", time() + 180, "developer")
+    with hosted_render(config, developer):
+        assert configured_provider()._token == CONFIG["meta_system_user_token"]
+
+
+@pytest.mark.parametrize("flag", ["meta_approved", "security_verified"])
+def test_developer_mode_cannot_override_a_partially_enabled_production_gate(flag):
+    config = {
+        **CONFIG,
+        "meta_approved": False,
+        "security_verified": False,
+        "developer_test_mode": True,
+        "developer_test_users": ["developer"],
+        "meta_developer_user_access_token": "facebook-user-access-token",
+    }
+    config[flag] = True
+    developer = HostedAccess("developer-owner", time() + 180, "developer")
+    with hosted_render(config, developer):
+        assert not hosted_meta_enabled()
+        with pytest.raises(PermissionError, match="release checks"):
+            configured_provider()
+
+
 def test_meta_configuration_status_reports_presence_without_secret_values():
     status = meta_configuration_status(CONFIG)
     assert all(status.values())
     assert "dummy-secret" not in repr(status)
     assert not all(meta_configuration_status({**CONFIG, "meta_system_user_token": "<placeholder>"}).values())
+    developer_config = {
+        **CONFIG,
+        "meta_approved": False,
+        "security_verified": False,
+        "developer_test_mode": True,
+        "developer_test_users": ["developer"],
+        "meta_developer_user_access_token": "private-user-token",
+    }
+    developer = HostedAccess("developer-owner", time() + 180, "developer")
+    developer_status = meta_configuration_status(developer_config, developer)
+    assert all(developer_status.values())
+    assert "private-user-token" not in repr(developer_status)
+    pending_status = meta_configuration_status({
+        **CONFIG, "meta_approved": False, "security_verified": False,
+    })
+    assert pending_status["Meta token field populated"]
 
 
 def test_community_cloud_template_uses_password_auth_with_gates_closed():
@@ -88,6 +177,9 @@ def test_community_cloud_template_uses_password_auth_with_gates_closed():
     assert values["signal_cloud"]["enabled"] is False
     assert values["signal_cloud"]["meta_approved"] is False
     assert values["signal_cloud"]["security_verified"] is False
+    assert values["signal_cloud"]["developer_test_mode"] is False
+    assert values["signal_cloud"]["developer_test_users"] == []
+    assert values["signal_cloud"]["meta_developer_user_access_token"].startswith("<")
     assert isinstance(values["signal_auth"]["password_hashes"]["stakeholder"], str)
 
 
@@ -121,8 +213,10 @@ def test_password_sessions_have_stable_owners_and_revoke_on_expiry_or_config_cha
     }
     session = authenticate_password(pending_meta, AUTH_CONFIG, " StakeHolder ", PASSWORD, store, now=1000)
     encoded = asdict_session(session)
-    assert authorized_session(pending_meta, AUTH_CONFIG, encoded, now=1001).owner == session.owner
-    assert authorized_session(pending_meta, AUTH_CONFIG, encoded, now=1001).owner.startswith("stakeholder-")
+    authorized = authorized_session(pending_meta, AUTH_CONFIG, encoded, now=1001)
+    assert authorized.owner == session.owner
+    assert authorized.owner.startswith("stakeholder-")
+    assert authorized.username == "stakeholder"
     assert authorized_session(
         pending_meta, AUTH_CONFIG, encoded, now=1000 + AUTH_CONFIG["session_ttl_seconds"]
     ) is None
@@ -212,7 +306,11 @@ def test_anonymous_hosted_market_preview_uses_no_private_storage(monkeypatch):
     import streamlit as st
     from components import live_market
 
-    closed_config = {**CONFIG, "enabled": False, "meta_approved": False, "security_verified": False}
+    closed_config = {
+        **CONFIG, "enabled": False, "meta_approved": False, "security_verified": False,
+        "developer_test_mode": True, "developer_test_users": ["stakeholder"],
+        "meta_developer_user_access_token": "facebook-user-access-token",
+    }
     monkeypatch.setattr(st, "secrets", {"signal_cloud": closed_config, "signal_auth": AUTH_CONFIG})
     monkeypatch.setattr(live_market, "_store", lambda: pytest.fail("anonymous preview accessed private storage"))
     app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py").run()
@@ -320,6 +418,54 @@ def test_authenticated_neon_acceptance_ui_works_while_meta_is_gated(monkeypatch)
     next(item for item in app.button if item.label == "Sign out").click().run()
     assert "_signal_auth_session" not in app.session_state
     assert any(item.label == "Sign in" for item in app.button)
+
+
+def test_developer_live_ui_is_enabled_only_for_allowlisted_signal_account(monkeypatch):
+    import streamlit as st
+    from components import live_market
+
+    config = {
+        **CONFIG,
+        "meta_approved": False,
+        "security_verified": False,
+        "developer_test_mode": True,
+        "developer_test_users": ["developer"],
+        "meta_developer_user_access_token": "facebook-user-access-token",
+    }
+    auth_config = {
+        **AUTH_CONFIG,
+        "password_hashes": {
+            "developer": password_hash("developer-test-password"),
+            "stakeholder": password_hash("stakeholder-test-password"),
+        },
+    }
+
+    class Store:
+        def load(self):
+            return Preferences()
+
+    monkeypatch.setattr(st, "secrets", {"signal_cloud": config, "signal_auth": auth_config})
+    monkeypatch.setattr(live_market, "_store", Store)
+
+    for username, password, expected in (
+        ("developer", "developer-test-password", False),
+        ("stakeholder", "stakeholder-test-password", True),
+    ):
+        session = authenticate_password(
+            config, auth_config, username, password, MemoryAttemptStore()
+        )
+        app = AppTest.from_file(Path(__file__).resolve().parents[1] / "streamlit_app.py")
+        app.session_state["_signal_auth_session"] = asdict_session(session)
+        app.run()
+        assert not app.exception
+        assert any(
+            item.label == "Analyze my market" and item.proto.disabled is expected
+            for item in app.button
+        )
+        assert any(
+            item.label == "Verify Instagram account" and item.proto.disabled is expected
+            for item in app.button
+        )
 
 
 def test_password_login_ui_does_not_retain_submitted_password(monkeypatch):

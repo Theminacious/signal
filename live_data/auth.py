@@ -183,7 +183,7 @@ def authorized_session(cloud_config, auth_config, session, *, now=None):
                 str(session.get("password_fingerprint", "")), _password_fingerprint(encoded)
             )):
         return None
-    return HostedAccess(_owner_id(username), issued_at + ttl)
+    return HostedAccess(_owner_id(username), issued_at + ttl, username)
 
 
 class LoginAttemptStore:

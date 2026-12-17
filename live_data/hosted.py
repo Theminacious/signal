@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 class HostedAccess:
     owner: str
     expires: float
+    username: str = ""
 
 
 _context = ContextVar("signal_hosted_context", default=None)
@@ -49,16 +50,60 @@ def hosted_database_access():
     return config, access
 
 
-def meta_configuration_status(config):
-    token = config.get("meta_system_user_token")
+def _developer_test_allowed(config, access):
+    users = config.get("developer_test_users")
+    return (
+        config.get("developer_test_mode") is True
+        and config.get("meta_approved") is False
+        and config.get("security_verified") is False
+        and isinstance(users, (list, tuple))
+        and access is not None
+        and bool(access.username)
+        and access.username in users
+    )
+
+
+def _meta_access_mode(config, access):
+    if config.get("meta_approved") is True and config.get("security_verified") is True:
+        return "production"
+    if _developer_test_allowed(config, access):
+        return "developer_test"
+    return None
+
+
+def meta_token_for_access(config, access):
+    mode = _meta_access_mode(config, access)
+    if mode == "production":
+        token = config.get("meta_system_user_token")
+    elif mode == "developer_test":
+        token = config.get("meta_developer_user_access_token")
+    else:
+        return ""
+    return token if isinstance(token, str) else ""
+
+
+def _token_well_formed(token):
+    return isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9._~+/=-]+", token) is not None
+
+
+def meta_configuration_status(config, access=None):
+    mode = _meta_access_mode(config, access)
+    if mode is not None:
+        token = meta_token_for_access(config, access)
+        token_label = (
+            "Production Meta token field populated" if mode == "production"
+            else "Developer Facebook User token field populated"
+        )
+    else:
+        tokens = (config.get("meta_developer_user_access_token"), config.get("meta_system_user_token"))
+        token = next((candidate for candidate in tokens if _token_well_formed(candidate)), "")
+        token_label = "Meta token field populated"
     instagram_id = config.get("meta_ig_user_id")
     profile_url = config.get("health_profile_url")
     parsed_url = urlparse(profile_url) if isinstance(profile_url, str) else None
     version = config.get("meta_api_version", "v27.0")
     return {
-        "System User token configured": (
-            isinstance(token, str) and bool(token.strip()) and not token.strip().startswith("<")
-        ),
+        token_label: _token_well_formed(token),
         "Instagram calling account ID configured": (
             isinstance(instagram_id, str) and instagram_id.isdigit()
         ),
@@ -77,10 +122,14 @@ def meta_configuration_status(config):
 
 def hosted_meta_access():
     config, access = hosted_database_access()
-    if (config.get("meta_approved") is not True
-            or config.get("security_verified") is not True
-            or not all(meta_configuration_status(config).values())):
+    if _meta_access_mode(config, access) is None:
+        if (config.get("developer_test_mode") is True
+                and config.get("meta_approved") is False
+                and config.get("security_verified") is False):
+            raise PermissionError("Hosted Meta developer testing is disabled for this account.")
         raise PermissionError("Hosted Meta access is disabled until its release checks are complete.")
+    if not all(meta_configuration_status(config, access).values()):
+        raise PermissionError("Hosted Meta credentials are missing or malformed.")
     return config, access
 
 

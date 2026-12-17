@@ -557,11 +557,14 @@ def _settings(prefs, *, allow_live=True, allow_storage=None):
         _setup(prefs, allow_live=allow_live, allow_storage=allow_storage)
     if is_hosted() and allow_storage:
         with st.expander("Meta credential configuration", expanded=False):
-            config, _ = hosted_access()
-            status = meta_configuration_status(config)
+            config, access = hosted_access()
+            status = meta_configuration_status(config, access)
             for label, configured in status.items():
                 st.write(f"{label}: {'configured' if configured else 'missing or malformed'}")
-            st.caption("Presence and format only. Secret values are never displayed, and this check sends no Meta request.")
+            st.caption(
+                "Presence and format only; token type, scopes and Meta approval are not checked. "
+                "Secret values are never displayed, and this check sends no Meta request."
+            )
     if is_hosted() and allow_live:
         with st.expander("Meta connection status"):
             try:
@@ -578,7 +581,10 @@ def _settings(prefs, *, allow_live=True, allow_storage=None):
             except (ProviderError, PermissionError, ValueError) as error:
                 st.warning(str(error))
     elif is_hosted() and allow_storage:
-        st.info("Meta collection and credential probes remain disabled until approval and security verification are complete.")
+        st.info(
+            "Meta actions are available only to allowlisted developer testers in developer test mode, "
+            "or after production approval and security verification."
+        )
     if not allow_storage:
         st.info("Stakeholder sign-in and hosted PostgreSQL access are required for private settings and persistence.")
         return

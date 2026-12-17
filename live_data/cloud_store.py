@@ -9,7 +9,7 @@ from time import time
 import certifi
 
 from live_data import ProviderError
-from live_data.hosted import hosted_access
+from live_data.hosted import hosted_access, meta_token_for_access
 from live_data.workspace import FEEDBACK_TOPICS, Preferences
 
 # One installation-wide budget across stakeholders, workers and token rotations.
@@ -21,8 +21,8 @@ _DAILY_CAP = 192
 class CloudStore:
     def __init__(self, config, access):
         self._dsn = config["database_url"]
-        token = config.get("meta_system_user_token", "")
-        self._fingerprint = hashlib.sha256(token.encode() if isinstance(token, str) else b"").hexdigest()
+        token = meta_token_for_access(config, access)
+        self._fingerprint = hashlib.sha256(token.encode()).hexdigest()
         self._access = access
 
     @contextmanager
